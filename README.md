@@ -1,0 +1,192 @@
+# Anidar Travel Smart Ecosystem
+
+A Shariah-compliant Umroh Travel & Agency FinTech Ecosystem built with **Go (Gin + GORM + PostgreSQL)** and **React 19 (TypeScript + Vite + Tailwind CSS + Framer Motion)**, engineered to run as a **single Go binary serving both the REST API and the React SPA** without requiring Node.js at runtime.
+
+---
+
+## Key Features
+
+- **5-Pos Zero-Deficit Commission Engine**: Every Rp 1,000,000 Down Payment (DP) is atomically split across 5 balanced accounts (`100%` zero-deficit):
+  1. **Pos 1 — Virtual Umroh Savings**: Rp 100,000 (fixed per DP)
+  2. **Pos 2 — Merchandise Starter Kit**: Rp 200,000 – Rp 350,000 (dynamic residual buffer)
+  3. **Pos 3 — Reward Pool Reserve**: Rp 50,000 (fixed)
+  4. **Pos 4 — Direct Sponsor Ujroh (G1)**: Rp 250,000 (fixed)
+  5. **Pos 5 — Network Royalty (G2–G5)**: Rp 250,000 – Rp 400,000 (rank-based)
+- **6-Tier Agency Hierarchy & Blind Tree Policy**: Ranks `CNPB` → `PB` → `KD` → `M` → `ME` → `GM`, enforcing strict privacy so agents only view direct G1 referrals while Super Admin retains full genealogy oversight.
+- **Golden Ka'bah Badge (Syariah Gate) & 24/7 Disbursement**:
+  - Agents who have not completed Umroh convert Ujroh into **Umrah Savings**.
+  - Verified Umroh alumni (`has_completed_umrah = true`) unlock 24/7 automated bank withdrawals (Rp 0 admin fee for BSI Syariah, Rp 6,500 for other banks).
+  - Includes Finance/Super Admin monitoring ledger with status filters, date-range filters, editable pagination, PDF export, and atomic approve/reject with automatic wallet refund.
+- **Hybrid Payment Gateway & Official PDF Invoices**:
+  - Supports **Virtual Account** (`BSI`, `BCA`, `MANDIRI`, `BRI`, `BNI`), **Dynamic QRIS**, and **Manual ATM/m-Banking Receipt Upload**.
+  - Automatically opens an official **Invoice Detail Pop-up** with **A4 PDF Download** (`jsPDF`) and print support.
+- **Umroh Packages & Booking Management**:
+  - Browse packages by category (`KEAGENAN`, `REGULER`, `VIP`), calculate real-time deductions from Umrah Savings and Ujroh Wallet, and book directly—including Admin booking on behalf of a target user by username/email/referral code.
+- **AI Passport OCR (ICAO 9303 MRZ) & Fraud Control Monitor**:
+  - Parses 2-line passport MRZ strings, validates the ≥ 6 months expiry compliance rule, and monitors suspicious device/account activity with admin unblock controls.
+- **Ibadah Essentials Shop & Logistics Fulfillment**:
+  - Product catalog, cart checkout, and dedicated logistics role workflow for shipping status, courier, and tracking number updates.
+- **Voice Doa Ka'bah (Offline-First PWA)**:
+  - Manasik prayer audio guide with Arabic text, transliteration, translation, Thawaf/Sa'i counter (`0–7`), animated audio waveform, and offline cache support.
+
+---
+
+## System Architecture
+
+```mermaid
+flowchart LR
+    User["Browser / PWA Client"] -->|"HTTPS"| Nginx["Nginx Reverse Proxy"]
+    Nginx -->|"proxy_pass :8080"| GoServer["Go Binary (Gin HTTP Server)"]
+    GoServer -->|"/api/v1/*"| Services["Domain Services & Atomicity"]
+    GoServer -->|"/* (SPA Fallback)"| ReactDist["React 19 Static Bundle (dist/)"]
+    Services -->|"GORM + Row Locking (FOR UPDATE)"| Postgres[("PostgreSQL 16")]
+    Services -->|"Async Worker Pool"| Notifier["WhatsApp / e-Receipt Notification Queue"]
+```
+
+### Architecture Highlights
+- **Single-Runtime Deployment**: Node.js is only used during CI/build time to compile `anidar-frontend/dist`. At runtime, `anidar-backend` serves both `/api/v1/*` JSON endpoints and static React SPA assets via `router.NoRoute` fallback.
+- **Clean Architecture (Backend)**:
+  - `cmd/api`: Application entrypoint, dependency wiring, and integration test suite.
+  - `internal/domain`: Core entities, constants, and request/response DTOs.
+  - `internal/repository/postgres`: GORM repositories with pessimistic row-level locking (`FOR UPDATE`).
+  - `internal/service`: Transactional business logic (Zero-Deficit split, disbursement, OCR, booking, shop).
+  - `internal/delivery/http`: Gin HTTP handlers and request validation.
+  - `internal/middleware`: JWT authentication, RBAC (`super_admin`, `finance`, `logistics`, `agent`, `jamaah`), and Syariah Gate enforcement.
+
+---
+
+## Project Structure
+
+```text
+.
+├── .github/workflows/
+│   └── deploy.yml                  # CI (Go + Vitest) & automated VPS deployment
+├── anidar-backend/
+│   ├── cmd/api/                    # Main server & 11 Go integration/security test files
+│   ├── db/
+│   │   ├── migrations/             # SQL up/down migrations (000001 - 000004)
+│   │   └── seeds/                  # Initial & 5-level hierarchy seed scripts
+│   ├── internal/
+│   │   ├── config/                 # Environment configuration loader
+│   │   ├── database/               # PostgreSQL connection & pool setup
+│   │   ├── delivery/http/          # REST API handlers
+│   │   ├── domain/                 # Domain models & DTOs
+│   │   ├── middleware/             # JWT, RBAC, and Umrah-gate middlewares
+│   │   ├── repository/postgres/    # PostgreSQL data access layer
+│   │   └── service/                # Core business logic & worker pools
+│   ├── docker-compose.yml          # Local PostgreSQL 16 container setup
+│   ├── go.mod
+│   └── .env.example                # Environment variable template
+├── anidar-frontend/
+│   ├── src/
+│   │   ├── __tests__/              # 7 Vitest component & integration test suites
+│   │   ├── components/             # Shared UI, badges, route guards, motion components
+│   │   ├── data/                   # Offline Manasik prayer dataset
+│   │   ├── layouts/                # Veylix theme responsive layout & navigation
+│   │   ├── lib/                    # Axios client & currency/date formatters
+│   │   ├── pages/                  # Feature pages (Dashboard, Packages, Payment, etc.)
+│   │   ├── store/                  # Zustand authentication & profile store
+│   │   └── types/                  # TypeScript API contracts
+│   ├── package.json
+│   └── vite.config.ts              # Vite + Tailwind v4 + PWA configuration
+├── docs/                           # Technical & business documentation
+└── Jalankan-Anidar-Travel.bat      # Windows 1-click local launcher
+```
+
+---
+
+## Tech Stack
+
+| Layer | Technologies |
+| :--- | :--- |
+| **Backend** | Go 1.22, Gin Web Framework, GORM, PostgreSQL 16 (`pgcrypto`), JWT, HMAC-SHA512 Webhooks |
+| **Frontend** | React 19, TypeScript, Vite 6, Tailwind CSS v4, Zustand, Axios, Framer Motion, jsPDF, Lucide Icons, Vite PWA |
+| **Testing** | Go `testing` + `httptest`, Vitest 3, React Testing Library, `@testing-library/jest-dom` |
+| **CI/CD & Infra** | GitHub Actions, Nginx Reverse Proxy, `systemd`, AlmaLinux / Linux |
+
+---
+
+## Database Schema & Migrations
+
+SQL migrations are located in `anidar-backend/db/migrations/`:
+1. `000001_init_schema.up.sql` — Core tables (`users`, `agents`, `transactions`, `commissions`, `withdrawals`, `savings_accounts`, audit triggers).
+2. `000002_passport_and_fraud.up.sql` — Passport MRZ records and anti-fraud device logs.
+3. `000003_shop_perlengkapan.up.sql` — Ibadah shop products, orders, and shipping tracking.
+4. `000004_umroh_packages_bookings.up.sql` — Umroh packages catalog and jamaah bookings.
+
+---
+
+## Testing & Quality Assurance
+
+### Backend Test Suites (`anidar-backend/cmd/api/`)
+- `api_test.go` — Shared test router, database bootstrap, and core API smoke checks.
+- `commission_test.go` — 5-Pos Zero-Deficit split math and G1–G5 rank distribution accuracy.
+- `commission_history_test.go` — Admin DP audit history and Agent personal bonus ledger.
+- `concurrency_registration_test.go` — Parallel registration and race-condition stress tests.
+- `disbursement_test.go` — Golden Ka'bah Gate enforcement, BSI vs non-BSI fee calculation, and webhook/refund atomicity.
+- `notification_test.go` — Async notification worker pool and audit log dispatching.
+- `passport_fraud_test.go` — ICAO 9303 MRZ parsing, 6-month expiry rule, and fraud unblock flow.
+- `payment_gateway_test.go` — VA, Dynamic QRIS, and Manual Finance approval workflows.
+- `security_pentest_test.go` — RBAC boundary checks, JWT tampering, and SQL/payload validation.
+- `shop_test.go` — E-commerce checkout and logistics shipping updates.
+- `umroh_package_test.go` — Package listing, seat locking (`FOR UPDATE`), and wallet/savings deduction.
+
+Run backend tests:
+```bash
+cd anidar-backend
+go test ./internal/...
+# Integration tests (requires configured PostgreSQL test database):
+go test ./cmd/api/...
+```
+
+### Frontend Test Suites (`anidar-frontend/src/__tests__/`)
+24 automated tests across 7 suites:
+- `CommissionHistory.test.tsx` — 5-Pos Zero-Deficit rules, Admin DP bonus modal, and Agent personal bonus history.
+- `PassportOcrAndFraud.test.tsx` — MRZ parser UI and Super Admin fraud monitor unblock controls.
+- `RbacAndBadgeGate.test.tsx` — `ProtectedRoute` RBAC and Golden Ka'bah Badge lock/unlock UI.
+- `ShopAndLogistics.test.tsx` — Cart calculation, checkout, and logistics shipping status form.
+- `UmrohPackages.test.tsx` — Package filtering, booking modal calculation, and admin controls.
+- `VeylixThemeAndPayment.test.tsx` — Hybrid payment tabs and real-time disbursement fee calculator.
+- `VoiceDoaOffline.test.tsx` — Manasik prayer list, Thawaf counter, offline cache, and audio player state.
+
+Run frontend tests & production build:
+```bash
+cd anidar-frontend
+npm ci
+npx vitest run --maxWorkers=2
+npm run build
+```
+
+---
+
+## Local Development Setup
+
+1. **Start PostgreSQL** (via Docker Compose or local PostgreSQL 16):
+   ```bash
+   cd anidar-backend
+   docker compose up -d
+   ```
+2. **Configure Environment**:
+   ```bash
+   cp .env.example .env
+   # Update database, JWT, and port values in .env
+   ```
+3. **Apply Migrations & Seeds**:
+   Execute `db/migrations/*.up.sql` and `db/seeds/*.sql` against your PostgreSQL database.
+4. **Build Frontend & Run Single Go Server**:
+   ```bash
+   cd anidar-frontend
+   npm ci && npm run build
+
+   cd ../anidar-backend
+   go run ./cmd/api/main.go
+   ```
+   The Go server automatically detects `../anidar-frontend/dist` and serves both the API and the React application on the configured `SERVER_PORT` (default `8080`).
+
+---
+
+## CI/CD Pipeline
+
+The repository includes `.github/workflows/deploy.yml`:
+- **On `pull_request` to `main`**: Runs Go tests, Vitest suites, and builds both backend and frontend bundles.
+- **On `push` to `main`**: Runs all CI checks, builds the Linux `amd64` Go binary and static React bundle, transfers artifacts to the target server via SSH/SCP using encrypted GitHub Repository Secrets (`VPS_HOST`, `VPS_USER`, `VPS_PASSWORD`), and restarts the `systemd` service.
