@@ -56,9 +56,28 @@ jobs:
           path: deploy-bundle
           retention-days: 3
 
+  trivy_scan:
+    name: Security Scan (Trivy)
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Run Trivy Vulnerability, Secret & Misconfig Scan
+        uses: aquasecurity/trivy-action@0.28.0
+        with:
+          scan-type: 'fs'
+          scan-ref: '.'
+          scanners: 'vuln,secret,misconfig'
+          severity: 'CRITICAL,HIGH'
+          ignore-unfixed: true
+          format: 'table'
+          exit-code: '0'
+
   deploy:
     name: Deploy to VPS
-    needs: ci
+    needs: [ci, trivy_scan]
     if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
 
