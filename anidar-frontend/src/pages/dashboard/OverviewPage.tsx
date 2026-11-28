@@ -18,6 +18,7 @@ import {
   ChevronLeft,
   ChevronRight,
   Award,
+  Clock,
 } from 'lucide-react';
 import { api } from '../../lib/api';
 import { useAuthStore } from '../../store/authStore';
@@ -32,6 +33,90 @@ import type {
   ApiEnvelope,
   DPBonusHistoryItem,
 } from '../../types/api';
+
+const WorldTimeBanner: React.FC<{ isEn: boolean }> = ({ isEn }) => {
+  const [now, setNow] = useState(() => new Date());
+
+  useEffect(() => {
+    const timer = setInterval(() => setNow(new Date()), 1000);
+    return () => clearInterval(timer);
+  }, []);
+
+  const formatZone = (tz: string) => {
+    const time = new Intl.DateTimeFormat('en-GB', {
+      timeZone: tz,
+      hour: '2-digit',
+      minute: '2-digit',
+      second: '2-digit',
+      hour12: false,
+    }).format(now);
+    const date = new Intl.DateTimeFormat(isEn ? 'en-GB' : 'id-ID', {
+      timeZone: tz,
+      weekday: 'short',
+      day: '2-digit',
+      month: 'short',
+      year: 'numeric',
+    }).format(now);
+    return { time, date };
+  };
+
+  const jkt = formatZone('Asia/Jakarta');
+  const makkah = formatZone('Asia/Riyadh');
+  const madinah = formatZone('Asia/Riyadh');
+
+  const zones = [
+    {
+      city: 'Jakarta (WIB)',
+      sub: 'UTC+7 • Indonesia',
+      time: jkt.time,
+      date: jkt.date,
+      tone: 'bg-[#E3F0FB] text-[#1B5E91] border-[#C5E0F6]',
+    },
+    {
+      city: isEn ? 'Makkah Al-Mukarramah' : 'Mekkah Al-Mukarramah',
+      sub: 'UTC+3 • Saudi Arabia',
+      time: makkah.time,
+      date: makkah.date,
+      tone: 'bg-[#FDF2C5] text-[#8A6100] border-[#F5DF8A]',
+    },
+    {
+      city: isEn ? 'Madinah Al-Munawwarah' : 'Madinah Al-Munawwarah',
+      sub: 'UTC+3 • Saudi Arabia',
+      time: madinah.time,
+      date: madinah.date,
+      tone: 'bg-[#DFF5EA] text-[#0F6B46] border-[#BCEAD3]',
+    },
+  ];
+
+  return (
+    <section
+      aria-label="Waktu Jakarta Mekkah Madinah"
+      className="grid grid-cols-1 gap-3 sm:grid-cols-3"
+    >
+      {zones.map((z) => (
+        <div
+          key={z.city}
+          className="veylix-card flex items-center justify-between gap-3 px-4 py-3.5"
+        >
+          <div className="min-w-0">
+            <span
+              className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[10px] font-bold ${z.tone}`}
+            >
+              <Clock className="h-3 w-3" />
+              {z.city}
+            </span>
+            <p className="mt-1.5 truncate text-[11px] font-medium text-[#6F685A]">
+              {z.date} • {z.sub}
+            </p>
+          </div>
+          <p className="font-mono text-lg font-extrabold tracking-tight text-[#2A261E]">
+            {z.time}
+          </p>
+        </div>
+      ))}
+    </section>
+  );
+};
 
 const FIVE_POS_RULES = [
   {
@@ -170,6 +255,7 @@ export const OverviewPage: React.FC = () => {
   if (isAdminView) {
     return (
       <div className="space-y-6">
+        <WorldTimeBanner isEn={isEn} />
         {/* Admin Hero */}
         <section className="veylix-card p-6 sm:p-8">
           <div className="flex flex-wrap items-center justify-between gap-4">
@@ -555,6 +641,7 @@ export const OverviewPage: React.FC = () => {
   // Member / Agent / Jamaah View
   return (
     <div className="space-y-6">
+      <WorldTimeBanner isEn={isEn} />
       {/* Greeting + Badges */}
       <section className="veylix-card p-6 sm:p-7">
         <div className="flex flex-wrap items-start justify-between gap-4">

@@ -13,6 +13,7 @@ const (
 	RoleLogistics  = "logistics"
 	RoleAgent      = "agent"
 	RoleJamaah     = "jamaah"
+	RoleAdminIT    = "admin_it"
 )
 
 // User represents the system identity in PostgreSQL users table

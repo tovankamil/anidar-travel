@@ -40,6 +40,7 @@ export const RANK_LABELS: Record<string, string> = {
 
 export const ROLE_LABELS: Record<string, string> = {
   super_admin: 'Super Admin',
+  admin_it: 'Admin IT & Security',
   finance: 'Finance Syariah',
   logistics: 'Logistik & Koper',
   agent: 'Mitra Syiar',

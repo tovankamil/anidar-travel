@@ -121,3 +121,11 @@ func MetricsHandler(db *gorm.DB) gin.HandlerFunc {
 		c.Data(http.StatusOK, "text/plain; version=0.0.4; charset=utf-8", []byte(body))
 	}
 }
+
+// GetObservabilitySnapshot returns uptime and atomic HTTP request/error counters.
+func GetObservabilitySnapshot() (uptimeSec float64, reqs, clientErrs, serverErrs int64) {
+	return time.Since(startTime).Seconds(),
+		totalRequests.Load(),
+		totalClientErrors.Load(),
+		totalServerErrors.Load()
+}

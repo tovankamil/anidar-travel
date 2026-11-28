@@ -31,6 +31,9 @@ const NotificationLogsPage = lazy(() =>
 const FraudMonitorPage = lazy(() =>
   import('./pages/admin/FraudMonitorPage').then((m) => ({ default: m.FraudMonitorPage }))
 );
+const AdminITPage = lazy(() =>
+  import('./pages/admin/AdminITPage').then((m) => ({ default: m.AdminITPage }))
+);
 const VoiceDoaPage = lazy(() =>
   import('./pages/doa/VoiceDoaPage').then((m) => ({ default: m.VoiceDoaPage }))
 );
@@ -80,6 +83,10 @@ export const AppRoutes: React.FC = () => (
 
         <Route element={<ProtectedRoute allowedRoles={['logistics', 'super_admin']} />}>
           <Route path="/admin/logistics" element={<LogisticsOrdersPage />} />
+        </Route>
+
+        <Route element={<ProtectedRoute allowedRoles={['admin_it', 'super_admin']} />}>
+          <Route path="/admin/it" element={<AdminITPage />} />
         </Route>
 
         <Route element={<ProtectedRoute allowedRoles={['super_admin']} />}>

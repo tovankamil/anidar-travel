@@ -27,11 +27,23 @@ export const LoginPage: React.FC = () => {
 
   return (
     <div
-      className="relative flex min-h-screen items-center justify-center bg-[#0F172A] bg-cover bg-center bg-no-repeat px-4 py-10"
+      className="relative flex min-h-screen items-center justify-center overflow-hidden bg-[#0F172A] bg-cover bg-center bg-no-repeat px-4 py-10"
       style={{ backgroundImage: "url('/images/login-bg.jpg')" }}
     >
+      <video
+        autoPlay
+        loop
+        muted
+        playsInline
+        preload="metadata"
+        poster="/images/login-bg.jpg"
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0 h-full w-full object-cover object-center motion-reduce:hidden"
+      >
+        <source src="/videos/login-bg.mp4" type="video/mp4" />
+      </video>
       <div
-        className="pointer-events-none absolute inset-0 bg-gradient-to-b from-[#0D1424]/60 via-[#151A26]/50 to-[#1F1B14]/75"
+        className="pointer-events-none absolute inset-0 bg-gradient-to-b from-[#0D1424]/55 via-[#151A26]/45 to-[#1F1B14]/75"
         aria-hidden="true"
       />
       <div className="relative z-10 w-full max-w-md">

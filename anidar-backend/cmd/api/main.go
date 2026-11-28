@@ -89,6 +89,7 @@ func main() {
 	disbursementService.SetNotificationService(notificationService)
 	shopService := service.NewShopService(shopRepo, dbInstance.DB)
 	umrohPackageService := service.NewUmrohPackageService(umrohPackageRepo, dbInstance.DB)
+	adminITService := service.NewAdminITService(dbInstance.DB)
 
 	// 5. Initialize Delivery HTTP Handlers
 	authHandler := httpDelivery.NewAuthHandler(authService)
@@ -101,6 +102,7 @@ func main() {
 	passportFraudHandler := httpDelivery.NewPassportFraudHandler(passportFraudService)
 	shopHandler := httpDelivery.NewShopHandler(shopService)
 	umrohPackageHandler := httpDelivery.NewUmrohPackageHandler(umrohPackageService)
+	adminITHandler := httpDelivery.NewAdminITHandler(adminITService)
 
 	// 6. Setup Gin Router
 	if cfg.Server.Env == "production" {
@@ -114,6 +116,8 @@ func main() {
 	router.Use(middleware.SecurityHeaders())
 	router.Use(middleware.Recovery())
 	router.Use(middleware.CORS())
+	router.Use(middleware.WAFMiddleware(dbInstance.DB))
+	router.Use(middleware.ActivityLogMiddleware(dbInstance.DB))
 
 	// 7. Base Diagnostic, Metrics & OpenAPI Docs Routes
 	router.GET("/metrics", middleware.MetricsHandler(dbInstance.DB))
@@ -316,6 +320,23 @@ func main() {
 				adminPackagesGroup.PUT("/:id", middleware.RequireRoles("super_admin"), umrohPackageHandler.AdminUpdatePackage)
 				adminPackagesGroup.GET("/bookings", middleware.RequireRoles("super_admin", "finance"), umrohPackageHandler.AdminListBookings)
 				adminPackagesGroup.PATCH("/bookings/:id/status", middleware.RequireRoles("super_admin", "finance"), umrohPackageHandler.AdminUpdateBookingStatus)
+			}
+
+			// Admin IT Operations, Telemetry, WAF, Activity Logs & Safe DB Explorer
+			adminITGroup := protected.Group("/admin/it")
+			adminITGroup.Use(middleware.RequireRoles("admin_it", "super_admin"))
+			{
+				adminITGroup.GET("/telemetry", adminITHandler.GetTelemetry)
+				adminITGroup.GET("/activity-logs", adminITHandler.ListActivityLogs)
+				adminITGroup.GET("/waf/events", adminITHandler.ListWafEvents)
+				adminITGroup.GET("/waf/blocked-ips", adminITHandler.ListBlockedIPs)
+				adminITGroup.POST("/waf/block-ip", adminITHandler.BlockIP)
+				adminITGroup.POST("/waf/unblock-ip", adminITHandler.UnblockIP)
+				adminITGroup.GET("/db/tables", adminITHandler.ListTables)
+				adminITGroup.GET("/db/tables/:table", adminITHandler.GetTableRows)
+				adminITGroup.POST("/db/tables/:table", adminITHandler.InsertRow)
+				adminITGroup.PUT("/db/tables/:table/:id", adminITHandler.UpdateRow)
+				adminITGroup.DELETE("/db/tables/:table/:id", adminITHandler.DeleteRow)
 			}
 		}
 	}

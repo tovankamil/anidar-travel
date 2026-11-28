@@ -23,6 +23,7 @@ import {
   Globe,
   UserCog,
   Download,
+  ServerCog,
 } from 'lucide-react';
 import { useAuthStore } from '../store/authStore';
 import { useLangStore } from '../store/langStore';
@@ -43,6 +44,7 @@ interface NavItem {
 
 const ROLE_LABELS_EN: Record<string, string> = {
   super_admin: 'Super Admin',
+  admin_it: 'IT & Security Admin',
   finance: 'Syariah Finance',
   logistics: 'Logistics & Luggage',
   agent: 'Syariah Partner',
@@ -150,6 +152,15 @@ const NAV_ITEMS: NavItem[] = [
     shortLabelEn: 'Fraud',
     icon: ShieldAlert,
     roles: ['super_admin'],
+  },
+  {
+    to: '/admin/it',
+    label: 'IT, WAF & Database',
+    labelEn: 'IT, WAF & Database',
+    shortLabel: 'IT & WAF',
+    shortLabelEn: 'IT & WAF',
+    icon: ServerCog,
+    roles: ['admin_it', 'super_admin'],
   },
   {
     to: '/admin/notifications',

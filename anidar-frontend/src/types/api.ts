@@ -1,4 +1,4 @@
-export type UserRole = 'super_admin' | 'finance' | 'logistics' | 'agent' | 'jamaah';
+export type UserRole = 'super_admin' | 'admin_it' | 'finance' | 'logistics' | 'agent' | 'jamaah';
 
 export type AgentRank = 'CNPB' | 'PB' | 'KD' | 'M' | 'ME' | 'GM';
 
@@ -518,4 +518,86 @@ export interface ApproveSplitBreakdownResponse {
   total_commission: number;
   upgrade_count: number;
   paid_at?: string;
+}
+
+export interface TrafficHistoryPoint {
+  timestamp: string;
+  requests: number;
+  blocked: number;
+  rps?: number;
+}
+
+export interface TopIPItem {
+  ip: string;
+  requests: number;
+  rps?: number;
+  status: 'normal' | 'warning' | 'blocked' | string;
+  country?: string;
+  last_seen?: string;
+}
+
+export interface ServerTelemetry {
+  cpu_percent: number;
+  cpu_cores?: number;
+  goroutines: number;
+  memory_process_mb: number;
+  memory_host_used_mb: number;
+  memory_host_total_mb: number;
+  memory_host_percent: number;
+  rps: number;
+  total_requests: number;
+  blocked_requests: number;
+  uptime_seconds?: number;
+  ddos_alert: boolean;
+  ddos_message?: string;
+  traffic_history: TrafficHistoryPoint[];
+  top_ips: TopIPItem[];
+  updated_at?: string;
+}
+
+export interface WafEvent {
+  id: string;
+  ip_address: string;
+  attack_type: 'SQLi' | 'XSS' | 'PATH_TRAVERSAL' | 'DDOS_FLOOD' | string;
+  severity: 'critical' | 'high' | 'medium' | 'low' | string;
+  method?: string;
+  path: string;
+  payload?: string;
+  action_taken?: string;
+  blocked?: boolean;
+  created_at: string;
+}
+
+export interface BlockedIP {
+  id?: string;
+  ip_address: string;
+  reason: string;
+  blocked_by?: string;
+  expires_at?: string | null;
+  is_permanent?: boolean;
+  created_at: string;
+}
+
+export interface ActivityLogItem {
+  id: string;
+  user_id?: string;
+  username: string;
+  role: string;
+  ip_address: string;
+  method: string;
+  path: string;
+  status_code: number;
+  latency_ms: number;
+  user_agent: string;
+  created_at: string;
+}
+
+export interface DBTableRowsResponse {
+  table: string;
+  columns: string[];
+  primary_key?: string;
+  rows: Array<Record<string, unknown>>;
+  total: number;
+  page: number;
+  limit: number;
 }

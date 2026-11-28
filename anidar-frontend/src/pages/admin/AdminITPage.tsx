@@ -1,0 +1,1246 @@
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import {
+  Activity,
+  AlertCircle,
+  AlertTriangle,
+  Ban,
+  CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
+  Cpu,
+  Database,
+  HardDrive,
+  Pencil,
+  Plus,
+  RefreshCw,
+  Search,
+  ServerCog,
+  ShieldAlert,
+  ShieldCheck,
+  Trash2,
+  Unlock,
+  X,
+} from 'lucide-react';
+import { api, extractErrorMessage } from '../../lib/api';
+import { formatDateTime } from '../../lib/format';
+import { PastelBadge } from '../../components/VeylixBadges';
+import { useLangStore } from '../../store/langStore';
+import type {
+  ActivityLogItem,
+  ApiEnvelope,
+  BlockedIP,
+  DBTableRowsResponse,
+  ServerTelemetry,
+  WafEvent,
+} from '../../types/api';
+
+type AdminITTab = 'telemetry' | 'activity' | 'database';
+
+function unwrapList<T>(payload: T[] | { items?: T[] } | undefined | null): T[] {
+  if (Array.isArray(payload)) return payload;
+  if (payload && Array.isArray(payload.items)) return payload.items;
+  return [];
+}
+
+function getIpStatusTone(status: string): 'mint' | 'amber' | 'peach' {
+  const s = status.toLowerCase();
+  if (s === 'blocked') return 'peach';
+  if (s === 'warning') return 'amber';
+  return 'mint';
+}
+
+function getSeverityTone(severity: string): 'peach' | 'amber' | 'ice' {
+  const s = severity.toLowerCase();
+  if (s === 'critical' || s === 'high') return 'peach';
+  if (s === 'medium') return 'amber';
+  return 'ice';
+}
+
+function getHttpStatusTone(code: number): 'mint' | 'amber' | 'peach' {
+  if (code >= 500) return 'peach';
+  if (code >= 400) return 'amber';
+  return 'mint';
+}
+
+export const AdminITPage: React.FC = () => {
+  const { locale } = useLangStore();
+  const isEn = locale === 'en';
+
+  const [activeTab, setActiveTab] = useState<AdminITTab>('telemetry');
+  const [error, setError] = useState<string | null>(null);
+  const [successMsg, setSuccessMsg] = useState<string | null>(null);
+
+  // Tab 1: Telemetry, WAF & DDoS Monitor
+  const [telemetry, setTelemetry] = useState<ServerTelemetry | null>(null);
+  const [wafEvents, setWafEvents] = useState<WafEvent[]>([]);
+  const [blockedIps, setBlockedIps] = useState<BlockedIP[]>([]);
+  const [telemetryLoading, setTelemetryLoading] = useState(false);
+  const [autoRefresh, setAutoRefresh] = useState(true);
+  const [blockIpInput, setBlockIpInput] = useState('');
+  const [blockReasonInput, setBlockReasonInput] = useState('');
+  const [blockingIp, setBlockingIp] = useState<string | null>(null);
+  const [unblockingIp, setUnblockingIp] = useState<string | null>(null);
+
+  // Tab 2: Activity Log
+  const [activityLogs, setActivityLogs] = useState<ActivityLogItem[]>([]);
+  const [activitySearch, setActivitySearch] = useState('');
+  const [activityPage, setActivityPage] = useState(1);
+  const [activityTotal, setActivityTotal] = useState(0);
+  const [activityLoading, setActivityLoading] = useState(false);
+  const activityLimit = 15;
+
+  // Tab 3: Database Explorer & CRUD
+  const [dbTables, setDbTables] = useState<string[]>([]);
+  const [selectedTable, setSelectedTable] = useState<string>('');
+  const [dbRowsData, setDbRowsData] = useState<DBTableRowsResponse | null>(null);
+  const [dbPage, setDbPage] = useState(1);
+  const [dbLoading, setDbLoading] = useState(false);
+  const [dbModalMode, setDbModalMode] = useState<'create' | 'edit' | null>(null);
+  const [dbEditingId, setDbEditingId] = useState<string | null>(null);
+  const [dbFormValues, setDbFormValues] = useState<Record<string, string>>({});
+  const [dbSaving, setDbSaving] = useState(false);
+  const [dbDeletingId, setDbDeletingId] = useState<string | null>(null);
+  const dbLimit = 15;
+
+  const loadTelemetryAndWaf = useCallback(async () => {
+    setTelemetryLoading(true);
+    try {
+      const [telRes, wafRes, blockedRes] = await Promise.all([
+        api.get<ApiEnvelope<ServerTelemetry>>('/admin/it/telemetry'),
+        api.get<ApiEnvelope<WafEvent[] | { items: WafEvent[] }>>('/admin/it/waf/events'),
+        api.get<ApiEnvelope<BlockedIP[] | { items: BlockedIP[] }>>('/admin/it/waf/blocked-ips'),
+      ]);
+      if (telRes.data.data) setTelemetry(telRes.data.data);
+      setWafEvents(unwrapList(wafRes.data.data));
+      setBlockedIps(unwrapList(blockedRes.data.data));
+      setError(null);
+    } catch (err) {
+      setError(
+        extractErrorMessage(
+          err,
+          isEn ? 'Failed to load server telemetry & WAF data' : 'Gagal memuat telemetri server & data WAF'
+        )
+      );
+    } finally {
+      setTelemetryLoading(false);
+    }
+  }, [isEn]);
+
+  const loadActivityLogs = useCallback(
+    async (page = activityPage, search = activitySearch) => {
+      setActivityLoading(true);
+      try {
+        const res = await api.get<
+          ApiEnvelope<ActivityLogItem[] | { items: ActivityLogItem[]; total?: number }>
+        >('/admin/it/activity-logs', {
+          params: { search: search.trim() || undefined, page, limit: activityLimit },
+        });
+        const payload = res.data.data;
+        if (Array.isArray(payload)) {
+          setActivityLogs(payload);
+          setActivityTotal(payload.length);
+        } else if (payload && Array.isArray(payload.items)) {
+          setActivityLogs(payload.items);
+          setActivityTotal(payload.total ?? payload.items.length);
+        } else {
+          setActivityLogs([]);
+          setActivityTotal(0);
+        }
+        setError(null);
+      } catch (err) {
+        setError(
+          extractErrorMessage(
+            err,
+            isEn ? 'Failed to load activity logs' : 'Gagal memuat log aktivitas'
+          )
+        );
+      } finally {
+        setActivityLoading(false);
+      }
+    },
+    [activityPage, activitySearch, isEn]
+  );
+
+  const loadDbTables = useCallback(async () => {
+    setDbLoading(true);
+    try {
+      const res = await api.get<ApiEnvelope<string[] | { tables: string[] }>>('/admin/it/db/tables');
+      const payload = res.data.data;
+      const list = Array.isArray(payload)
+        ? payload
+        : payload && Array.isArray(payload.tables)
+          ? payload.tables
+          : [];
+      setDbTables(list);
+      if (list.length > 0 && !selectedTable) {
+        setSelectedTable(list[0]);
+      }
+      setError(null);
+    } catch (err) {
+      setError(
+        extractErrorMessage(
+          err,
+          isEn ? 'Failed to load database tables' : 'Gagal memuat daftar tabel database'
+        )
+      );
+    } finally {
+      setDbLoading(false);
+    }
+  }, [isEn, selectedTable]);
+
+  const loadDbRows = useCallback(
+    async (table: string, page = 1) => {
+      if (!table) return;
+      setDbLoading(true);
+      try {
+        const res = await api.get<ApiEnvelope<DBTableRowsResponse>>(
+          `/admin/it/db/tables/${encodeURIComponent(table)}`,
+          { params: { page, limit: dbLimit } }
+        );
+        if (res.data.data) {
+          setDbRowsData(res.data.data);
+        }
+        setError(null);
+      } catch (err) {
+        setError(
+          extractErrorMessage(
+            err,
+            isEn ? `Failed to load rows for ${table}` : `Gagal memuat baris tabel ${table}`
+          )
+        );
+      } finally {
+        setDbLoading(false);
+      }
+    },
+    [isEn]
+  );
+
+  // Initial load for telemetry
+  useEffect(() => {
+    if (activeTab === 'telemetry') {
+      loadTelemetryAndWaf();
+    }
+  }, [activeTab, loadTelemetryAndWaf]);
+
+  // 3-second auto-refresh when on telemetry tab
+  useEffect(() => {
+    if (activeTab !== 'telemetry' || !autoRefresh) return;
+    const timer = window.setInterval(() => {
+      loadTelemetryAndWaf();
+    }, 3000);
+    return () => window.clearInterval(timer);
+  }, [activeTab, autoRefresh, loadTelemetryAndWaf]);
+
+  useEffect(() => {
+    if (activeTab === 'activity') {
+      loadActivityLogs(activityPage, activitySearch);
+    }
+  }, [activeTab, activityPage, loadActivityLogs]);
+
+  useEffect(() => {
+    if (activeTab === 'database' && dbTables.length === 0) {
+      loadDbTables();
+    }
+  }, [activeTab, dbTables.length, loadDbTables]);
+
+  useEffect(() => {
+    if (activeTab === 'database' && selectedTable) {
+      loadDbRows(selectedTable, dbPage);
+    }
+  }, [activeTab, selectedTable, dbPage, loadDbRows]);
+
+  const hasSevereWafEvent = useMemo(
+    () =>
+      wafEvents.some((ev) => {
+        const sev = ev.severity.toLowerCase();
+        return sev === 'critical' || sev === 'high';
+      }),
+    [wafEvents]
+  );
+
+  const showDdosBanner = Boolean(telemetry?.ddos_alert) || hasSevereWafEvent;
+
+  const blockedIpSet = useMemo(
+    () => new Set(blockedIps.map((b) => b.ip_address)),
+    [blockedIps]
+  );
+
+  const handleBlockIp = async (ip: string, reason: string) => {
+    const cleanIp = ip.trim();
+    if (!cleanIp) return;
+    setBlockingIp(cleanIp);
+    setError(null);
+    setSuccessMsg(null);
+    try {
+      await api.post('/admin/it/waf/blocked-ips', {
+        ip_address: cleanIp,
+        reason: reason.trim() || 'Manual block by Admin IT',
+      });
+      setBlockIpInput('');
+      setBlockReasonInput('');
+      setSuccessMsg(
+        isEn ? `IP ${cleanIp} has been blocked.` : `IP ${cleanIp} berhasil diblokir.`
+      );
+      await loadTelemetryAndWaf();
+    } catch (err) {
+      setError(
+        extractErrorMessage(err, isEn ? 'Failed to block IP' : 'Gagal memblokir IP')
+      );
+    } finally {
+      setBlockingIp(null);
+    }
+  };
+
+  const handleUnblockIp = async (ip: string) => {
+    setUnblockingIp(ip);
+    setError(null);
+    setSuccessMsg(null);
+    try {
+      await api.delete(`/admin/it/waf/blocked-ips/${encodeURIComponent(ip)}`);
+      setBlockedIps((prev) => prev.filter((item) => item.ip_address !== ip));
+      setSuccessMsg(
+        isEn ? `IP ${ip} has been unblocked.` : `Blokir IP ${ip} berhasil dibuka.`
+      );
+    } catch (err) {
+      setError(
+        extractErrorMessage(err, isEn ? 'Failed to unblock IP' : 'Gagal membuka blokir IP')
+      );
+    } finally {
+      setUnblockingIp(null);
+    }
+  };
+
+  const dbColumns = useMemo(() => {
+    if (dbRowsData?.columns && dbRowsData.columns.length > 0) return dbRowsData.columns;
+    if (dbRowsData?.rows && dbRowsData.rows.length > 0) {
+      return Object.keys(dbRowsData.rows[0]);
+    }
+    return [];
+  }, [dbRowsData]);
+
+  const primaryKey = dbRowsData?.primary_key || 'id';
+
+  const openCreateModal = () => {
+    const initial: Record<string, string> = {};
+    dbColumns.forEach((col) => {
+      if (col !== 'created_at' && col !== 'updated_at') {
+        initial[col] = '';
+      }
+    });
+    setDbFormValues(initial);
+    setDbEditingId(null);
+    setDbModalMode('create');
+  };
+
+  const openEditModal = (row: Record<string, unknown>) => {
+    const pkVal = String(row[primaryKey] ?? '');
+    const initial: Record<string, string> = {};
+    dbColumns.forEach((col) => {
+      const val = row[col];
+      initial[col] = val === null || val === undefined ? '' : String(val);
+    });
+    setDbFormValues(initial);
+    setDbEditingId(pkVal);
+    setDbModalMode('edit');
+  };
+
+  const handleSaveDbRow = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!selectedTable) return;
+    setDbSaving(true);
+    setError(null);
+    setSuccessMsg(null);
+
+    const payload: Record<string, unknown> = {};
+    Object.entries(dbFormValues).forEach(([k, v]) => {
+      if (dbModalMode === 'create' && k === primaryKey && v.trim() === '') return;
+      if (k === 'created_at' || k === 'updated_at') return;
+      payload[k] = v;
+    });
+
+    try {
+      if (dbModalMode === 'create') {
+        await api.post(`/admin/it/db/tables/${encodeURIComponent(selectedTable)}`, payload);
+        setSuccessMsg(
+          isEn
+            ? `New row added to ${selectedTable}.`
+            : `Baris baru berhasil ditambahkan ke ${selectedTable}.`
+        );
+      } else if (dbModalMode === 'edit' && dbEditingId) {
+        await api.put(
+          `/admin/it/db/tables/${encodeURIComponent(selectedTable)}/${encodeURIComponent(dbEditingId)}`,
+          payload
+        );
+        setSuccessMsg(
+          isEn
+            ? `Row ${dbEditingId} updated.`
+            : `Baris ${dbEditingId} berhasil diperbarui.`
+        );
+      }
+      setDbModalMode(null);
+      await loadDbRows(selectedTable, dbPage);
+    } catch (err) {
+      setError(
+        extractErrorMessage(
+          err,
+          isEn ? 'Failed to save database row' : 'Gagal menyimpan baris database'
+        )
+      );
+    } finally {
+      setDbSaving(false);
+    }
+  };
+
+  const handleDeleteDbRow = async (row: Record<string, unknown>) => {
+    if (!selectedTable) return;
+    const rowId = String(row[primaryKey] ?? '');
+    if (!rowId) return;
+    setDbDeletingId(rowId);
+    setError(null);
+    setSuccessMsg(null);
+    try {
+      await api.delete(
+        `/admin/it/db/tables/${encodeURIComponent(selectedTable)}/${encodeURIComponent(rowId)}`
+      );
+      setSuccessMsg(
+        isEn ? `Row ${rowId} deleted.` : `Baris ${rowId} berhasil dihapus.`
+      );
+      await loadDbRows(selectedTable, dbPage);
+    } catch (err) {
+      setError(
+        extractErrorMessage(
+          err,
+          isEn ? 'Failed to delete database row' : 'Gagal menghapus baris database'
+        )
+      );
+    } finally {
+      setDbDeletingId(null);
+    }
+  };
+
+  const maxTraffic = useMemo(() => {
+    const hist = telemetry?.traffic_history ?? [];
+    return Math.max(1, ...hist.map((p) => p.requests));
+  }, [telemetry]);
+
+  return (
+    <div className="space-y-6">
+      {/* Header & Tabs */}
+      <section className="veylix-card p-6">
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <div>
+            <PastelBadge tone="ice">
+              <ServerCog className="h-3.5 w-3.5" />
+              <span>{isEn ? 'IT Infrastructure & Security' : 'Infrastruktur IT & Keamanan'}</span>
+            </PastelBadge>
+            <h1 className="mt-2 text-2xl font-extrabold text-[#2A261E]">
+              {isEn ? 'IT, WAF & Database Center' : 'Pusat IT, WAF & Database'}
+            </h1>
+            <p className="mt-1 text-sm text-[#6F685A]">
+              {isEn
+                ? 'Real-time server telemetry, WAF/DDoS threat mitigation, user activity audit, and database CRUD explorer.'
+                : 'Pemantauan telemetri server real-time, mitigasi ancaman WAF/DDoS, audit aktivitas pengguna, dan eksplorasi CRUD database.'}
+            </p>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            {(
+              [
+                {
+                  id: 'telemetry',
+                  label: isEn ? 'Telemetry, WAF & DDoS' : 'Telemetri, WAF & DDoS',
+                  icon: Activity,
+                },
+                {
+                  id: 'activity',
+                  label: isEn ? 'Activity Log' : 'Log Aktivitas',
+                  icon: ShieldCheck,
+                },
+                {
+                  id: 'database',
+                  label: isEn ? 'Database Explorer & CRUD' : 'Eksplorasi & CRUD Database',
+                  icon: Database,
+                },
+              ] as const
+            ).map((tab) => {
+              const Icon = tab.icon;
+              const active = activeTab === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => setActiveTab(tab.id)}
+                  className={`inline-flex items-center gap-2 rounded-full px-4 py-2 text-xs font-bold transition-colors ${
+                    active
+                      ? 'bg-[#FDE896] text-[#2A261E] shadow-xs'
+                      : 'border border-[#E4DEC9] bg-white text-[#5A5346] hover:bg-[#EAE4D6]/60'
+                  }`}
+                >
+                  <Icon className="h-3.5 w-3.5" />
+                  <span>{tab.label}</span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        {error && (
+          <div className="mt-4 flex items-center gap-2 rounded-2xl border border-[#F6CCB9] bg-[#FCE8DF] p-3.5 text-xs font-medium text-[#9E4221]">
+            <AlertCircle className="h-4 w-4 shrink-0" />
+            <span>{error}</span>
+          </div>
+        )}
+
+        {successMsg && (
+          <div className="mt-4 flex items-center gap-2 rounded-2xl border border-[#BCEAD3] bg-[#DFF5EA] p-3.5 text-xs font-medium text-[#0F6B46]">
+            <CheckCircle2 className="h-4 w-4 shrink-0" />
+            <span>{successMsg}</span>
+          </div>
+        )}
+      </section>
+
+      {/* TAB 1: TELEMETRY, WAF & DDOS MONITOR */}
+      {activeTab === 'telemetry' && (
+        <div className="space-y-6">
+          {/* Controls */}
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-2">
+              <span className="text-xs font-semibold text-[#6F685A]">
+                {isEn ? 'Live Monitoring' : 'Pemantauan Langsung'}
+              </span>
+              {telemetry?.updated_at && (
+                <span className="text-[11px] text-[#6F685A]">
+                  • {formatDateTime(telemetry.updated_at)}
+                </span>
+              )}
+            </div>
+
+            <div className="flex items-center gap-2">
+              <label className="inline-flex cursor-pointer items-center gap-2 rounded-full border border-[#E4DEC9] bg-white px-3.5 py-1.5 text-xs font-semibold text-[#2A261E]">
+                <input
+                  type="checkbox"
+                  checked={autoRefresh}
+                  onChange={(e) => setAutoRefresh(e.target.checked)}
+                  className="accent-[#D9A404]"
+                />
+                <span>{isEn ? 'Auto-refresh (3s)' : 'Auto-refresh (3 detik)'}</span>
+              </label>
+
+              <button
+                type="button"
+                onClick={loadTelemetryAndWaf}
+                disabled={telemetryLoading}
+                className="inline-flex items-center gap-1.5 rounded-full border border-[#E4DEC9] bg-white px-4 py-1.5 text-xs font-bold text-[#2A261E] hover:bg-[#EAE4D6]/60"
+              >
+                <RefreshCw className={`h-3.5 w-3.5 ${telemetryLoading ? 'animate-spin' : ''}`} />
+                <span>{isEn ? 'Refresh' : 'Segarkan'}</span>
+              </button>
+            </div>
+          </div>
+
+          {/* DDoS / Hacking Warning Banner */}
+          {showDdosBanner && (
+            <div
+              data-testid="ddos-warning-banner"
+              className="flex flex-wrap items-center justify-between gap-3 rounded-3xl border border-[#F6CCB9] bg-[#FCE8DF] p-5 text-[#9E4221] shadow-xs"
+            >
+              <div className="flex items-start gap-3">
+                <AlertTriangle className="mt-0.5 h-6 w-6 shrink-0" />
+                <div>
+                  <h2 className="text-sm font-extrabold uppercase tracking-wide">
+                    {isEn
+                      ? 'DDoS / Intrusion Alert Detected!'
+                      : 'Peringatan Serangan DDoS / Peretasan Terdeteksi!'}
+                  </h2>
+                  <p className="mt-0.5 text-xs font-medium">
+                    {telemetry?.ddos_message ||
+                      (isEn
+                        ? 'Abnormal traffic spike or high/critical WAF attack signature detected. Review suspicious IPs below.'
+                        : 'Lonjakan trafik abnormal atau pola serangan WAF tingkat tinggi/kritis terdeteksi. Tinjau IP mencurigakan di bawah.')}
+                  </p>
+                </div>
+              </div>
+              <PastelBadge tone="peach">
+                <ShieldAlert className="h-3.5 w-3.5" />
+                <span>{isEn ? 'HIGH ALERT' : 'SIAGA TINGGI'}</span>
+              </PastelBadge>
+            </div>
+          )}
+
+          {/* 4 KPI Cards */}
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+            <div className="veylix-card p-5">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-semibold text-[#6F685A]">
+                  {isEn ? 'CPU & Goroutines' : 'CPU & Goroutines'}
+                </span>
+                <Cpu className="h-4 w-4 text-[#8A6100]" />
+              </div>
+              <p className="mt-2 text-2xl font-extrabold text-[#2A261E]">
+                {telemetry ? `${telemetry.cpu_percent.toFixed(1)}%` : '--'}
+              </p>
+              <div className="mt-2 h-2 w-full overflow-hidden rounded-full bg-[#EAE4D6]">
+                <div
+                  className="h-full rounded-full bg-[#D9A404] transition-all"
+                  style={{ width: `${Math.min(100, telemetry?.cpu_percent ?? 0)}%` }}
+                />
+              </div>
+              <p className="mt-2 text-xs text-[#6F685A]">
+                {telemetry ? `${telemetry.goroutines} Goroutines` : '--'}
+              </p>
+            </div>
+
+            <div className="veylix-card p-5">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-semibold text-[#6F685A]">
+                  {isEn ? 'Memory (Process & Host)' : 'Memori (Proses & Host)'}
+                </span>
+                <HardDrive className="h-4 w-4 text-[#1B5E91]" />
+              </div>
+              <p className="mt-2 text-2xl font-extrabold text-[#2A261E]">
+                {telemetry ? `${telemetry.memory_process_mb.toFixed(0)} MB` : '--'}
+              </p>
+              <p className="mt-2 text-xs text-[#6F685A]">
+                {telemetry
+                  ? `Host: ${telemetry.memory_host_used_mb.toFixed(0)} / ${telemetry.memory_host_total_mb.toFixed(0)} MB (${telemetry.memory_host_percent.toFixed(1)}%)`
+                  : '--'}
+              </p>
+            </div>
+
+            <div className="veylix-card p-5">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-semibold text-[#6F685A]">
+                  {isEn ? 'Live Traffic (RPS & Total)' : 'Trafik Langsung (RPS & Total)'}
+                </span>
+                <Activity className="h-4 w-4 text-[#0F6B46]" />
+              </div>
+              <p className="mt-2 text-2xl font-extrabold text-[#2A261E]">
+                {telemetry ? `${telemetry.rps} RPS` : '--'}
+              </p>
+              <p className="mt-2 text-xs text-[#6F685A]">
+                {telemetry
+                  ? `${isEn ? 'Total' : 'Total'}: ${telemetry.total_requests.toLocaleString()} • ${isEn ? 'Blocked' : 'Diblokir'}: ${telemetry.blocked_requests.toLocaleString()}`
+                  : '--'}
+              </p>
+            </div>
+
+            <div className="veylix-card p-5">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-semibold text-[#6F685A]">
+                  {isEn ? 'WAF Threats & Blocked IPs' : 'Ancaman WAF & IP Diblokir'}
+                </span>
+                <ShieldAlert className="h-4 w-4 text-[#9E4221]" />
+              </div>
+              <p className="mt-2 text-2xl font-extrabold text-[#9E4221]">
+                {wafEvents.length}
+              </p>
+              <p className="mt-2 text-xs text-[#6F685A]">
+                {blockedIps.length} {isEn ? 'Blocked IPs active' : 'IP aktif diblokir'}
+              </p>
+            </div>
+          </div>
+
+          {/* Traffic & Blocked Requests Bar Chart */}
+          <section className="veylix-card p-6">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h2 className="text-base font-extrabold text-[#2A261E]">
+                  {isEn ? 'Traffic & Blocked Requests History' : 'Riwayat Trafik & Request Diblokir'}
+                </h2>
+                <p className="text-xs text-[#6F685A]">
+                  {isEn
+                    ? 'Real-time request volume vs WAF/DDoS blocked requests'
+                    : 'Volume request real-time vs request yang diblokir WAF/DDoS'}
+                </p>
+              </div>
+              <div className="flex items-center gap-3 text-xs font-semibold">
+                <span className="inline-flex items-center gap-1.5 text-[#0F6B46]">
+                  <span className="h-2.5 w-2.5 rounded-full bg-[#0F6B46]" />
+                  {isEn ? 'Requests' : 'Request'}
+                </span>
+                <span className="inline-flex items-center gap-1.5 text-[#9E4221]">
+                  <span className="h-2.5 w-2.5 rounded-full bg-[#9E4221]" />
+                  {isEn ? 'Blocked' : 'Diblokir'}
+                </span>
+              </div>
+            </div>
+
+            {telemetry?.traffic_history && telemetry.traffic_history.length > 0 ? (
+              <div className="mt-5 flex h-44 items-end gap-2 overflow-x-auto pb-2">
+                {telemetry.traffic_history.map((pt, idx) => {
+                  const reqHeight = Math.max(6, Math.round((pt.requests / maxTraffic) * 100));
+                  const blkHeight =
+                    pt.blocked > 0 ? Math.max(4, Math.round((pt.blocked / maxTraffic) * 100)) : 0;
+                  return (
+                    <div
+                      key={`${pt.timestamp}-${idx}`}
+                      className="flex min-w-[36px] flex-1 flex-col items-center gap-1"
+                      title={`${pt.timestamp}: ${pt.requests} req / ${pt.blocked} blocked`}
+                    >
+                      <div className="flex h-32 w-full items-end justify-center gap-1">
+                        <div
+                          className="w-3 rounded-t-md bg-[#0F6B46]/80 transition-all"
+                          style={{ height: `${reqHeight}%` }}
+                        />
+                        {blkHeight > 0 && (
+                          <div
+                            className="w-3 rounded-t-md bg-[#9E4221] transition-all"
+                            style={{ height: `${blkHeight}%` }}
+                          />
+                        )}
+                      </div>
+                      <span className="truncate text-[10px] font-medium text-[#6F685A]">
+                        {pt.timestamp}
+                      </span>
+                    </div>
+                  );
+                })}
+              </div>
+            ) : (
+              <p className="py-8 text-center text-xs text-[#6F685A]">
+                {isEn ? 'No traffic history recorded yet.' : 'Belum ada riwayat trafik tercatat.'}
+              </p>
+            )}
+          </section>
+
+          {/* Incoming IP Addresses Table */}
+          <section className="veylix-card p-6">
+            <h2 className="text-base font-extrabold text-[#2A261E]">
+              {isEn ? 'Incoming IP Addresses (Top IPs)' : 'Alamat IP Masuk (Top IPs)'}
+            </h2>
+            <div className="mt-4 overflow-x-auto">
+              <table className="w-full text-left text-xs">
+                <thead>
+                  <tr className="border-b border-[#E4DEC9] text-[#6F685A]">
+                    <th className="pb-3 font-semibold">IP Address</th>
+                    <th className="pb-3 font-semibold">{isEn ? 'Requests' : 'Jumlah Request'}</th>
+                    <th className="pb-3 font-semibold">RPS</th>
+                    <th className="pb-3 font-semibold">Status</th>
+                    <th className="pb-3 text-right font-semibold">{isEn ? 'Action' : 'Aksi'}</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[#E4DEC9]/60">
+                  {!telemetry?.top_ips || telemetry.top_ips.length === 0 ? (
+                    <tr>
+                      <td colSpan={5} className="py-6 text-center text-[#6F685A]">
+                        {isEn ? 'No active IP traffic data.' : 'Belum ada data trafik IP aktif.'}
+                      </td>
+                    </tr>
+                  ) : (
+                    telemetry.top_ips.map((ipItem) => {
+                      const alreadyBlocked =
+                        ipItem.status.toLowerCase() === 'blocked' || blockedIpSet.has(ipItem.ip);
+                      return (
+                        <tr key={ipItem.ip}>
+                          <td className="py-3 font-mono font-semibold text-[#2A261E]">
+                            {ipItem.ip}
+                          </td>
+                          <td className="py-3 text-[#2A261E]">
+                            {ipItem.requests.toLocaleString()}
+                          </td>
+                          <td className="py-3 text-[#6F685A]">{ipItem.rps ?? '-'}</td>
+                          <td className="py-3">
+                            <PastelBadge tone={getIpStatusTone(ipItem.status)}>
+                              {ipItem.status}
+                            </PastelBadge>
+                          </td>
+                          <td className="py-3 text-right">
+                            <button
+                              type="button"
+                              disabled={alreadyBlocked || blockingIp === ipItem.ip}
+                              onClick={() =>
+                                handleBlockIp(ipItem.ip, `Quick block from Top IPs (${ipItem.status})`)
+                              }
+                              className="inline-flex items-center gap-1 rounded-full border border-[#F6CCB9] bg-[#FCE8DF] px-3 py-1 text-[11px] font-bold text-[#9E4221] hover:bg-[#f9d7c7] disabled:opacity-50"
+                            >
+                              <Ban className="h-3 w-3" />
+                              <span>
+                                {alreadyBlocked
+                                  ? isEn
+                                    ? 'Blocked'
+                                    : 'Diblokir'
+                                  : isEn
+                                    ? 'Block IP'
+                                    : 'Blokir IP'}
+                              </span>
+                            </button>
+                          </td>
+                        </tr>
+                      );
+                    })
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </section>
+
+          {/* WAF Events Log & Blocked IPs Manager */}
+          <div className="grid grid-cols-1 gap-6 xl:grid-cols-3">
+            {/* WAF Events Log */}
+            <section className="veylix-card p-6 xl:col-span-2">
+              <h2 className="text-base font-extrabold text-[#2A261E]">
+                {isEn ? 'WAF Events Log' : 'Log Kejadian WAF'}
+              </h2>
+              <div className="mt-4 overflow-x-auto">
+                <table className="w-full text-left text-xs">
+                  <thead>
+                    <tr className="border-b border-[#E4DEC9] text-[#6F685A]">
+                      <th className="pb-3 font-semibold">{isEn ? 'Time' : 'Waktu'}</th>
+                      <th className="pb-3 font-semibold">IP Address</th>
+                      <th className="pb-3 font-semibold">{isEn ? 'Attack Type' : 'Tipe Serangan'}</th>
+                      <th className="pb-3 font-semibold">Severity</th>
+                      <th className="pb-3 font-semibold">Path</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[#E4DEC9]/60">
+                    {wafEvents.length === 0 ? (
+                      <tr>
+                        <td colSpan={5} className="py-6 text-center text-[#6F685A]">
+                          {isEn ? 'No WAF threats recorded.' : 'Tidak ada ancaman WAF tercatat.'}
+                        </td>
+                      </tr>
+                    ) : (
+                      wafEvents.map((ev) => (
+                        <tr key={ev.id}>
+                          <td className="py-3 text-[#6F685A]">{formatDateTime(ev.created_at)}</td>
+                          <td className="py-3 font-mono font-semibold text-[#2A261E]">
+                            {ev.ip_address}
+                          </td>
+                          <td className="py-3">
+                            <PastelBadge tone="lavender">{ev.attack_type}</PastelBadge>
+                          </td>
+                          <td className="py-3">
+                            <PastelBadge tone={getSeverityTone(ev.severity)}>
+                              {ev.severity}
+                            </PastelBadge>
+                          </td>
+                          <td className="py-3 font-mono text-[#5A5346]">
+                            {ev.method ? `${ev.method} ` : ''}
+                            {ev.path}
+                          </td>
+                        </tr>
+                      ))
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </section>
+
+            {/* Blocked IPs Manager */}
+            <section className="veylix-card p-6">
+              <h2 className="text-base font-extrabold text-[#2A261E]">
+                {isEn ? 'Blocked IPs Manager' : 'Manajer IP Diblokir'}
+              </h2>
+
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  handleBlockIp(blockIpInput, blockReasonInput);
+                }}
+                className="mt-4 space-y-2.5"
+              >
+                <input
+                  type="text"
+                  value={blockIpInput}
+                  onChange={(e) => setBlockIpInput(e.target.value)}
+                  placeholder={isEn ? 'IP Address (e.g. 103.10.20.30)' : 'Alamat IP (cth. 103.10.20.30)'}
+                  required
+                  className="w-full rounded-xl border border-[#E4DEC9] bg-white px-3 py-2 text-xs font-mono text-[#2A261E] focus:border-[#D9A404] focus:outline-none"
+                />
+                <input
+                  type="text"
+                  value={blockReasonInput}
+                  onChange={(e) => setBlockReasonInput(e.target.value)}
+                  placeholder={isEn ? 'Reason (e.g. DDoS Flood)' : 'Alasan (cth. DDoS Flood)'}
+                  className="w-full rounded-xl border border-[#E4DEC9] bg-white px-3 py-2 text-xs text-[#2A261E] focus:border-[#D9A404] focus:outline-none"
+                />
+                <button
+                  type="submit"
+                  disabled={!blockIpInput.trim() || blockingIp !== null}
+                  className="flex w-full items-center justify-center gap-1.5 rounded-full bg-[#2A261E] px-4 py-2 text-xs font-bold text-[#FDE896] hover:bg-[#3d372c] disabled:opacity-50"
+                >
+                  <Ban className="h-3.5 w-3.5" />
+                  <span>{isEn ? 'Block IP Manually' : 'Blokir IP Manual'}</span>
+                </button>
+              </form>
+
+              <div className="mt-5 space-y-2.5">
+                {blockedIps.length === 0 ? (
+                  <p className="py-4 text-center text-xs text-[#6F685A]">
+                    {isEn ? 'No blocked IPs.' : 'Tidak ada IP yang diblokir.'}
+                  </p>
+                ) : (
+                  blockedIps.map((b) => (
+                    <div
+                      key={b.ip_address}
+                      className="flex items-center justify-between gap-2 rounded-2xl border border-[#E4DEC9] bg-white p-3"
+                    >
+                      <div className="min-w-0">
+                        <p className="truncate font-mono text-xs font-bold text-[#2A261E]">
+                          {b.ip_address}
+                        </p>
+                        <p className="truncate text-[11px] text-[#6F685A]">{b.reason}</p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => handleUnblockIp(b.ip_address)}
+                        disabled={unblockingIp === b.ip_address}
+                        className="inline-flex shrink-0 items-center gap-1 rounded-full border border-[#BCEAD3] bg-[#DFF5EA] px-3 py-1 text-[11px] font-bold text-[#0F6B46] hover:bg-[#c9eedc] disabled:opacity-50"
+                      >
+                        <Unlock className="h-3 w-3" />
+                        <span>{isEn ? 'Unblock' : 'Buka Blokir'}</span>
+                      </button>
+                    </div>
+                  ))
+                )}
+              </div>
+            </section>
+          </div>
+        </div>
+      )}
+
+      {/* TAB 2: ACTIVITY LOG */}
+      {activeTab === 'activity' && (
+        <section className="veylix-card p-6">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <h2 className="text-base font-extrabold text-[#2A261E]">
+              {isEn ? 'User & System Activity Log' : 'Log Aktivitas Pengguna & Sistem'}
+            </h2>
+
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                setActivityPage(1);
+                loadActivityLogs(1, activitySearch);
+              }}
+              className="flex items-center gap-2"
+            >
+              <div className="relative">
+                <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#6F685A]" />
+                <input
+                  type="text"
+                  value={activitySearch}
+                  onChange={(e) => setActivitySearch(e.target.value)}
+                  placeholder={isEn ? 'Search username, IP, or path...' : 'Cari username, IP, atau path...'}
+                  className="w-56 sm:w-64 rounded-full border border-[#E4DEC9] bg-white py-1.5 pl-8 pr-3 text-xs text-[#2A261E] focus:border-[#D9A404] focus:outline-none"
+                />
+              </div>
+              <button
+                type="submit"
+                disabled={activityLoading}
+                className="rounded-full bg-[#2A261E] px-4 py-1.5 text-xs font-bold text-[#FDE896]"
+              >
+                {isEn ? 'Search' : 'Cari'}
+              </button>
+            </form>
+          </div>
+
+          <div className="mt-4 overflow-x-auto">
+            <table className="w-full text-left text-xs">
+              <thead>
+                <tr className="border-b border-[#E4DEC9] text-[#6F685A]">
+                  <th className="pb-3 font-semibold">{isEn ? 'Time' : 'Waktu'}</th>
+                  <th className="pb-3 font-semibold">Username</th>
+                  <th className="pb-3 font-semibold">Role</th>
+                  <th className="pb-3 font-semibold">IP Address</th>
+                  <th className="pb-3 font-semibold">{isEn ? 'Method & Path' : 'Method & Path'}</th>
+                  <th className="pb-3 font-semibold">Status</th>
+                  <th className="pb-3 font-semibold">Latency (ms)</th>
+                  <th className="pb-3 font-semibold">User-Agent</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[#E4DEC9]/60">
+                {activityLogs.length === 0 ? (
+                  <tr>
+                    <td colSpan={8} className="py-8 text-center text-[#6F685A]">
+                      {activityLoading
+                        ? isEn
+                          ? 'Loading activity logs...'
+                          : 'Memuat log aktivitas...'
+                        : isEn
+                          ? 'No activity logs found.'
+                          : 'Tidak ada log aktivitas ditemukan.'}
+                    </td>
+                  </tr>
+                ) : (
+                  activityLogs.map((log) => (
+                    <tr key={log.id}>
+                      <td className="py-3 whitespace-nowrap text-[#6F685A]">
+                        {formatDateTime(log.created_at)}
+                      </td>
+                      <td className="py-3 font-semibold text-[#2A261E]">{log.username}</td>
+                      <td className="py-3">
+                        <PastelBadge tone="lavender">{log.role}</PastelBadge>
+                      </td>
+                      <td className="py-3 font-mono text-[#2A261E]">{log.ip_address}</td>
+                      <td className="py-3 font-mono text-[#5A5346]">
+                        <span className="font-bold">{log.method}</span> {log.path}
+                      </td>
+                      <td className="py-3">
+                        <PastelBadge tone={getHttpStatusTone(log.status_code)}>
+                          {log.status_code}
+                        </PastelBadge>
+                      </td>
+                      <td className="py-3 font-mono text-[#2A261E]">{log.latency_ms} ms</td>
+                      <td className="py-3 max-w-[200px] truncate text-[#6F685A]" title={log.user_agent}>
+                        {log.user_agent}
+                      </td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+          </div>
+
+          <div className="mt-4 flex items-center justify-between text-xs text-[#6F685A]">
+            <span>
+              {isEn ? `Page ${activityPage} • Total ${activityTotal}` : `Halaman ${activityPage} • Total ${activityTotal}`}
+            </span>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                disabled={activityPage <= 1 || activityLoading}
+                onClick={() => setActivityPage((p) => Math.max(1, p - 1))}
+                className="inline-flex items-center gap-1 rounded-full border border-[#E4DEC9] bg-white px-3 py-1 font-semibold text-[#2A261E] disabled:opacity-40"
+              >
+                <ChevronLeft className="h-3.5 w-3.5" />
+                {isEn ? 'Prev' : 'Seb'}
+              </button>
+              <button
+                type="button"
+                disabled={activityPage * activityLimit >= activityTotal || activityLoading}
+                onClick={() => setActivityPage((p) => p + 1)}
+                className="inline-flex items-center gap-1 rounded-full border border-[#E4DEC9] bg-white px-3 py-1 font-semibold text-[#2A261E] disabled:opacity-40"
+              >
+                {isEn ? 'Next' : 'Brk'}
+                <ChevronRight className="h-3.5 w-3.5" />
+              </button>
+            </div>
+          </div>
+        </section>
+      )}
+
+      {/* TAB 3: DATABASE EXPLORER & CRUD */}
+      {activeTab === 'database' && (
+        <section className="veylix-card p-6">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center gap-3">
+              <label htmlFor="db-table-select" className="text-xs font-bold text-[#2A261E]">
+                {isEn ? 'Select Table:' : 'Pilih Tabel:'}
+              </label>
+              <select
+                id="db-table-select"
+                aria-label={isEn ? 'Select Database Table' : 'Pilih Tabel Database'}
+                value={selectedTable}
+                onChange={(e) => {
+                  setSelectedTable(e.target.value);
+                  setDbPage(1);
+                }}
+                className="rounded-full border border-[#E4DEC9] bg-white px-4 py-1.5 text-xs font-semibold text-[#2A261E] focus:border-[#D9A404] focus:outline-none"
+              >
+                {dbTables.map((t) => (
+                  <option key={t} value={t}>
+                    {t}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => selectedTable && loadDbRows(selectedTable, dbPage)}
+                disabled={dbLoading || !selectedTable}
+                className="inline-flex items-center gap-1.5 rounded-full border border-[#E4DEC9] bg-white px-3.5 py-1.5 text-xs font-bold text-[#2A261E]"
+              >
+                <RefreshCw className={`h-3.5 w-3.5 ${dbLoading ? 'animate-spin' : ''}`} />
+                <span>{isEn ? 'Refresh' : 'Segarkan'}</span>
+              </button>
+              <button
+                type="button"
+                disabled={!selectedTable}
+                onClick={openCreateModal}
+                className="inline-flex items-center gap-1.5 rounded-full bg-[#2A261E] px-4 py-1.5 text-xs font-bold text-[#FDE896] hover:bg-[#3d372c] disabled:opacity-50"
+              >
+                <Plus className="h-3.5 w-3.5" />
+                <span>{isEn ? '+ Add Row' : '+ Tambah Baris'}</span>
+              </button>
+            </div>
+          </div>
+
+          <div className="mt-4 overflow-x-auto">
+            <table className="w-full text-left text-xs">
+              <thead>
+                <tr className="border-b border-[#E4DEC9] text-[#6F685A]">
+                  {dbColumns.map((col) => (
+                    <th key={col} className="pb-3 pr-4 font-semibold whitespace-nowrap">
+                      {col}
+                    </th>
+                  ))}
+                  {dbColumns.length > 0 && (
+                    <th className="pb-3 text-right font-semibold">{isEn ? 'Actions' : 'Aksi'}</th>
+                  )}
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[#E4DEC9]/60">
+                {!dbRowsData || dbRowsData.rows.length === 0 ? (
+                  <tr>
+                    <td
+                      colSpan={Math.max(1, dbColumns.length + 1)}
+                      className="py-8 text-center text-[#6F685A]"
+                    >
+                      {dbLoading
+                        ? isEn
+                          ? 'Loading rows...'
+                          : 'Memuat baris...'
+                        : isEn
+                          ? 'No rows in this table.'
+                          : 'Tidak ada baris pada tabel ini.'}
+                    </td>
+                  </tr>
+                ) : (
+                  dbRowsData.rows.map((row, rIdx) => {
+                    const rowId = String(row[primaryKey] ?? rIdx);
+                    return (
+                      <tr key={rowId}>
+                        {dbColumns.map((col) => (
+                          <td
+                            key={col}
+                            className="py-3 pr-4 max-w-[220px] truncate font-mono text-[#2A261E]"
+                            title={String(row[col] ?? '')}
+                          >
+                            {row[col] === null || row[col] === undefined ? '-' : String(row[col])}
+                          </td>
+                        ))}
+                        <td className="py-3 text-right whitespace-nowrap">
+                          <div className="inline-flex items-center gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => openEditModal(row)}
+                              className="inline-flex items-center gap-1 rounded-full border border-[#E4DEC9] bg-white px-2.5 py-1 text-[11px] font-bold text-[#2A261E] hover:bg-[#FDE896]/60"
+                            >
+                              <Pencil className="h-3 w-3" />
+                              <span>Edit</span>
+                            </button>
+                            <button
+                              type="button"
+                              disabled={dbDeletingId === rowId}
+                              onClick={() => handleDeleteDbRow(row)}
+                              className="inline-flex items-center gap-1 rounded-full border border-[#F6CCB9] bg-[#FCE8DF] px-2.5 py-1 text-[11px] font-bold text-[#9E4221] hover:bg-[#f9d7c7] disabled:opacity-50"
+                            >
+                              <Trash2 className="h-3 w-3" />
+                              <span>{isEn ? 'Delete' : 'Hapus'}</span>
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })
+                )}
+              </tbody>
+            </table>
+          </div>
+
+          {dbRowsData && (
+            <div className="mt-4 flex items-center justify-between text-xs text-[#6F685A]">
+              <span>
+                {isEn
+                  ? `Page ${dbPage} • Total ${dbRowsData.total} rows`
+                  : `Halaman ${dbPage} • Total ${dbRowsData.total} baris`}
+              </span>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  disabled={dbPage <= 1 || dbLoading}
+                  onClick={() => setDbPage((p) => Math.max(1, p - 1))}
+                  className="inline-flex items-center gap-1 rounded-full border border-[#E4DEC9] bg-white px-3 py-1 font-semibold text-[#2A261E] disabled:opacity-40"
+                >
+                  <ChevronLeft className="h-3.5 w-3.5" />
+                  {isEn ? 'Prev' : 'Seb'}
+                </button>
+                <button
+                  type="button"
+                  disabled={dbPage * dbLimit >= dbRowsData.total || dbLoading}
+                  onClick={() => setDbPage((p) => p + 1)}
+                  className="inline-flex items-center gap-1 rounded-full border border-[#E4DEC9] bg-white px-3 py-1 font-semibold text-[#2A261E] disabled:opacity-40"
+                >
+                  {isEn ? 'Next' : 'Brk'}
+                  <ChevronRight className="h-3.5 w-3.5" />
+                </button>
+              </div>
+            </div>
+          )}
+        </section>
+      )}
+
+      {/* Database Add / Edit Row Modal */}
+      {dbModalMode && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#2A261E]/40 p-4 backdrop-blur-xs">
+          <div className="veylix-card w-full max-w-lg p-6">
+            <div className="flex items-center justify-between border-b border-[#E4DEC9] pb-3">
+              <h3 className="text-base font-extrabold text-[#2A261E]">
+                {dbModalMode === 'create'
+                  ? isEn
+                    ? `Add Row to ${selectedTable}`
+                    : `Tambah Baris ke ${selectedTable}`
+                  : isEn
+                    ? `Edit Row (${dbEditingId})`
+                    : `Edit Baris (${dbEditingId})`}
+              </h3>
+              <button
+                type="button"
+                aria-label="Close Modal"
+                onClick={() => setDbModalMode(null)}
+                className="rounded-full p-1 text-[#6F685A] hover:bg-[#EAE4D6]"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <form onSubmit={handleSaveDbRow} className="mt-4 max-h-[60vh] space-y-3 overflow-y-auto pr-1">
+              {Object.keys(dbFormValues).map((col) => (
+                <div key={col}>
+                  <label className="mb-1 block text-xs font-semibold text-[#6F685A]">
+                    {col}
+                  </label>
+                  <input
+                    type="text"
+                    value={dbFormValues[col] ?? ''}
+                    disabled={dbModalMode === 'edit' && col === primaryKey}
+                    onChange={(e) =>
+                      setDbFormValues((prev) => ({ ...prev, [col]: e.target.value }))
+                    }
+                    className="w-full rounded-xl border border-[#E4DEC9] bg-white px-3 py-2 text-xs font-mono text-[#2A261E] focus:border-[#D9A404] focus:outline-none disabled:bg-[#EAE4D6]/60"
+                  />
+                </div>
+              ))}
+
+              <div className="flex justify-end gap-2 pt-3">
+                <button
+                  type="button"
+                  onClick={() => setDbModalMode(null)}
+                  className="rounded-full border border-[#E4DEC9] bg-white px-4 py-2 text-xs font-bold text-[#5A5346]"
+                >
+                  {isEn ? 'Cancel' : 'Batal'}
+                </button>
+                <button
+                  type="submit"
+                  disabled={dbSaving}
+                  className="rounded-full bg-[#2A261E] px-5 py-2 text-xs font-bold text-[#FDE896] disabled:opacity-50"
+                >
+                  {dbSaving
+                    ? isEn
+                      ? 'Saving...'
+                      : 'Menyimpan...'
+                    : isEn
+                      ? 'Save'
+                      : 'Simpan'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};
