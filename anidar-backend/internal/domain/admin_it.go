@@ -127,3 +127,136 @@ type BlockIPRequest struct {
 type UnblockIPRequest struct {
 	IPAddress string `json:"ip_address" binding:"required"`
 }
+
+// RoleMenuPermission represents a dynamic RBAC menu permission entry in role_menu_permissions table
+type RoleMenuPermission struct {
+	ID        uuid.UUID `gorm:"type:uuid;primaryKey;default:gen_random_uuid()" json:"id"`
+	Role      string    `gorm:"type:varchar(30);not null;uniqueIndex:idx_role_menu_key" json:"role"`
+	MenuKey   string    `gorm:"type:varchar(64);not null;uniqueIndex:idx_role_menu_key" json:"menu_key"`
+	IsAllowed bool      `gorm:"not null" json:"is_allowed"`
+	UpdatedBy string    `gorm:"type:varchar(150)" json:"updated_by"`
+	UpdatedAt time.Time `gorm:"default:CURRENT_TIMESTAMP" json:"updated_at"`
+}
+
+func (RoleMenuPermission) TableName() string {
+	return "role_menu_permissions"
+}
+
+// RBACMyMenusResponse represents the allowed menu keys for the authenticated user's role
+type RBACMyMenusResponse struct {
+	Role         string   `json:"role"`
+	AllowedMenus []string `json:"allowed_menus"`
+}
+
+// RBACRoleDefinition describes a role in the RBAC matrix UI
+type RBACRoleDefinition struct {
+	Key     string `json:"key"`
+	Label   string `json:"label"`
+	LabelEn string `json:"label_en"`
+}
+
+// RBACMenuDefinition describes a menu/route in the RBAC matrix UI
+type RBACMenuDefinition struct {
+	Key     string `json:"key"`
+	Label   string `json:"label"`
+	LabelEn string `json:"label_en"`
+	Group   string `json:"group"`
+}
+
+// RBACMatrixResponse represents the full role-to-menu permission matrix
+type RBACMatrixResponse struct {
+	Roles       []RBACRoleDefinition       `json:"roles"`
+	Menus       []RBACMenuDefinition       `json:"menus"`
+	Permissions map[string]map[string]bool `json:"permissions"`
+}
+
+// UpdateRBACMatrixRequest represents a request to update the RBAC permission matrix
+type UpdateRBACMatrixRequest struct {
+	Permissions map[string]map[string]bool `json:"permissions" binding:"required"`
+}
+
+// RBACRoles defines the canonical ordered list of RBAC-managed roles
+var RBACRoles = []string{
+	RoleAgent,
+	RoleJamaah,
+	RoleSuperAdmin,
+	RoleFinance,
+	RoleLogistics,
+	RoleAdminIT,
+}
+
+// RBACRoleDefinitions defines the canonical ordered list of RBAC-managed roles with labels
+var RBACRoleDefinitions = []RBACRoleDefinition{
+	{Key: RoleAgent, Label: "Mitra Syiar", LabelEn: "Partner"},
+	{Key: RoleJamaah, Label: "Jamaah", LabelEn: "Pilgrim"},
+	{Key: RoleSuperAdmin, Label: "Super Admin", LabelEn: "Super Admin"},
+	{Key: RoleFinance, Label: "Finance", LabelEn: "Finance"},
+	{Key: RoleLogistics, Label: "Logistik", LabelEn: "Logistics"},
+	{Key: RoleAdminIT, Label: "Admin IT", LabelEn: "Admin IT"},
+}
+
+// RBACMenuDefinitions defines the canonical ordered list of RBAC-managed menus with labels & groups
+var RBACMenuDefinitions = []RBACMenuDefinition{
+	{Key: "dashboard", Label: "Ringkasan", LabelEn: "Overview", Group: "general"},
+	{Key: "packages", Label: "Paket Umroh", LabelEn: "Umrah Packages", Group: "mitra"},
+	{Key: "payment", Label: "Pembayaran DP", LabelEn: "DP Payment", Group: "mitra"},
+	{Key: "disbursement", Label: "Pencairan & Tabungan", LabelEn: "Disbursement & Savings", Group: "mitra"},
+	{Key: "voice_doa", Label: "Voice Doa Ka'bah", LabelEn: "Ka'bah Voice Dua", Group: "mitra"},
+	{Key: "shop", Label: "Toko Ibadah", LabelEn: "Worship Shop", Group: "mitra"},
+	{Key: "passport_ocr", Label: "AI OCR Paspor", LabelEn: "AI Passport OCR", Group: "admin"},
+	{Key: "profile", Label: "Profil & Keamanan", LabelEn: "Profile & Security", Group: "general"},
+	{Key: "admin_finance", Label: "Approval Finance", LabelEn: "Finance Approval", Group: "admin"},
+	{Key: "admin_logistics", Label: "Logistik Pengiriman", LabelEn: "Shipping Logistics", Group: "admin"},
+	{Key: "admin_genealogy", Label: "Genealogi & Ka'bah", LabelEn: "Genealogy & Ka'bah", Group: "admin"},
+	{Key: "admin_fraud", Label: "Fraud Control", LabelEn: "Fraud Control", Group: "admin"},
+	{Key: "admin_it", Label: "IT, WAF & Database", LabelEn: "IT, WAF & Database", Group: "admin"},
+	{Key: "admin_notifications", Label: "Log Notifikasi", LabelEn: "Notification Logs", Group: "admin"},
+}
+
+// RBACMenuKeys defines the canonical ordered list of RBAC-managed menu/feature keys
+var RBACMenuKeys = []string{
+	"dashboard",
+	"packages",
+	"payment",
+	"disbursement",
+	"voice_doa",
+	"passport_ocr",
+	"shop",
+	"profile",
+	"admin_finance",
+	"admin_logistics",
+	"admin_genealogy",
+	"admin_fraud",
+	"admin_it",
+	"admin_notifications",
+}
+
+// DefaultRBACMatrix returns a fresh copy of the default role-to-menu permissions matrix.
+func DefaultRBACMatrix() map[string]map[string]bool {
+	defaults := map[string][]string{
+		RoleAgent: {"dashboard", "packages", "payment", "disbursement", "voice_doa", "shop", "profile"},
+		RoleJamaah: {
+			"dashboard", "packages", "payment", "disbursement", "voice_doa", "shop", "profile",
+		},
+		RoleSuperAdmin: {
+			"dashboard", "admin_finance", "admin_logistics", "admin_genealogy",
+			"admin_fraud", "admin_notifications", "passport_ocr", "profile",
+		},
+		RoleFinance:   {"dashboard", "admin_finance", "admin_notifications", "profile"},
+		RoleLogistics: {"dashboard", "admin_logistics", "passport_ocr", "profile"},
+		RoleAdminIT:   {"admin_it", "profile"},
+	}
+
+	matrix := make(map[string]map[string]bool, len(RBACRoles))
+	for _, role := range RBACRoles {
+		row := make(map[string]bool, len(RBACMenuKeys))
+		for _, menu := range RBACMenuKeys {
+			row[menu] = false
+		}
+		for _, allowed := range defaults[role] {
+			row[allowed] = true
+		}
+		matrix[role] = row
+	}
+	return matrix
+}

@@ -206,6 +206,9 @@ func main() {
 			protected.PUT("/auth/profile", authHandler.UpdateProfile)
 			protected.PUT("/auth/password", authHandler.ChangePassword)
 
+			// Dynamic RBAC menu permissions for authenticated user
+			protected.GET("/rbac/my-menus", adminITHandler.GetMyMenus)
+
 			// Agent Routes (Protected for agent & super_admin)
 			agentGroup := protected.Group("/agents")
 			agentGroup.Use(middleware.RequireRoles("agent", "super_admin"))
@@ -337,6 +340,8 @@ func main() {
 				adminITGroup.POST("/db/tables/:table", adminITHandler.InsertRow)
 				adminITGroup.PUT("/db/tables/:table/:id", adminITHandler.UpdateRow)
 				adminITGroup.DELETE("/db/tables/:table/:id", adminITHandler.DeleteRow)
+				adminITGroup.GET("/rbac", middleware.RequireStrictRoles("admin_it"), adminITHandler.GetRBACMatrix)
+				adminITGroup.PUT("/rbac", middleware.RequireStrictRoles("admin_it"), adminITHandler.UpdateRBACMatrix)
 			}
 		}
 	}

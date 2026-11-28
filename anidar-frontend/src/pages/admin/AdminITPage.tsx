@@ -10,9 +10,13 @@ import {
   Cpu,
   Database,
   HardDrive,
+  KeyRound,
+  Lock,
   Pencil,
   Plus,
   RefreshCw,
+  RotateCcw,
+  Save,
   Search,
   ServerCog,
   ShieldAlert,
@@ -24,17 +28,30 @@ import {
 import { api, extractErrorMessage } from '../../lib/api';
 import { formatDateTime } from '../../lib/format';
 import { PastelBadge } from '../../components/VeylixBadges';
+import { useAuthStore } from '../../store/authStore';
 import { useLangStore } from '../../store/langStore';
 import type {
   ActivityLogItem,
   ApiEnvelope,
   BlockedIP,
   DBTableRowsResponse,
+  RBACMatrixResponse,
   ServerTelemetry,
   WafEvent,
 } from '../../types/api';
 
-type AdminITTab = 'telemetry' | 'activity' | 'database';
+type AdminITTab = 'telemetry' | 'activity' | 'database' | 'rbac';
+
+const DEFAULT_MITRA_MENUS = new Set([
+  'dashboard',
+  'packages',
+  'payment',
+  'disbursement',
+  'voice_doa',
+  'passport_ocr',
+  'shop',
+  'profile',
+]);
 
 function unwrapList<T>(payload: T[] | { items?: T[] } | undefined | null): T[] {
   if (Array.isArray(payload)) return payload;
@@ -63,12 +80,20 @@ function getHttpStatusTone(code: number): 'mint' | 'amber' | 'peach' {
 }
 
 export const AdminITPage: React.FC = () => {
+  const { user, refreshMyMenus } = useAuthStore();
   const { locale } = useLangStore();
   const isEn = locale === 'en';
+  const isAdminIT = user?.role === 'admin_it';
 
   const [activeTab, setActiveTab] = useState<AdminITTab>('telemetry');
   const [error, setError] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
+
+  // Tab 4: RBAC Matrix (admin_it only)
+  const [rbacMatrix, setRbacMatrix] = useState<RBACMatrixResponse | null>(null);
+  const [rbacPermissions, setRbacPermissions] = useState<Record<string, Record<string, boolean>>>({});
+  const [rbacLoading, setRbacLoading] = useState(false);
+  const [rbacSaving, setRbacSaving] = useState(false);
 
   // Tab 1: Telemetry, WAF & DDoS Monitor
   const [telemetry, setTelemetry] = useState<ServerTelemetry | null>(null);
@@ -164,13 +189,18 @@ export const AdminITPage: React.FC = () => {
   const loadDbTables = useCallback(async () => {
     setDbLoading(true);
     try {
-      const res = await api.get<ApiEnvelope<string[] | { tables: string[] }>>('/admin/it/db/tables');
+      const res = await api.get<
+        ApiEnvelope<Array<string | { name: string; row_count?: number }> | { tables: string[] }>
+      >('/admin/it/db/tables');
       const payload = res.data.data;
-      const list = Array.isArray(payload)
+      const rawList = Array.isArray(payload)
         ? payload
         : payload && Array.isArray(payload.tables)
           ? payload.tables
           : [];
+      const list = rawList
+        .map((item) => (typeof item === 'string' ? item : item?.name))
+        .filter((name): name is string => Boolean(name));
       setDbTables(list);
       if (list.length > 0 && !selectedTable) {
         setSelectedTable(list[0]);
@@ -214,6 +244,107 @@ export const AdminITPage: React.FC = () => {
     },
     [isEn]
   );
+
+  const loadRbacMatrix = useCallback(async () => {
+    if (!isAdminIT) return;
+    setRbacLoading(true);
+    try {
+      const res = await api.get<ApiEnvelope<RBACMatrixResponse>>('/admin/it/rbac');
+      const data = res.data.data;
+      if (data) {
+        const normalized: Record<string, Record<string, boolean>> = {};
+        for (const role of data.roles) {
+          normalized[role.key] = { ...(data.permissions?.[role.key] ?? {}) };
+        }
+        if (!normalized.admin_it) normalized.admin_it = {};
+        normalized.admin_it.admin_it = true;
+        setRbacMatrix(data);
+        setRbacPermissions(normalized);
+      }
+      setError(null);
+    } catch (err) {
+      setError(
+        extractErrorMessage(
+          err,
+          isEn ? 'Failed to load RBAC matrix' : 'Gagal memuat matriks RBAC'
+        )
+      );
+    } finally {
+      setRbacLoading(false);
+    }
+  }, [isAdminIT, isEn]);
+
+  useEffect(() => {
+    if (!isAdminIT && activeTab === 'rbac') {
+      setActiveTab('telemetry');
+    }
+  }, [isAdminIT, activeTab]);
+
+  useEffect(() => {
+    if (isAdminIT && activeTab === 'rbac') {
+      loadRbacMatrix();
+    }
+  }, [isAdminIT, activeTab, loadRbacMatrix]);
+
+  const handleToggleRbac = (roleKey: string, menuKey: string) => {
+    if (roleKey === 'admin_it' && menuKey === 'admin_it') return;
+    setRbacPermissions((prev) => ({
+      ...prev,
+      [roleKey]: {
+        ...(prev[roleKey] ?? {}),
+        [menuKey]: !prev[roleKey]?.[menuKey],
+      },
+    }));
+  };
+
+  const handleResetDefaultMitra = () => {
+    if (!rbacMatrix) return;
+    const nextAgentPerms: Record<string, boolean> = {};
+    for (const menu of rbacMatrix.menus) {
+      nextAgentPerms[menu.key] = DEFAULT_MITRA_MENUS.has(menu.key);
+    }
+    setRbacPermissions((prev) => ({
+      ...prev,
+      agent: nextAgentPerms,
+    }));
+    setSuccessMsg(
+      isEn
+        ? 'Mitra (agent) permissions reset to default. Click Save Changes to apply.'
+        : 'Akses default Mitra direset. Klik Simpan Perubahan RBAC untuk menerapkan.'
+    );
+  };
+
+  const handleSaveRbac = async () => {
+    if (!isAdminIT) return;
+    setRbacSaving(true);
+    setError(null);
+    setSuccessMsg(null);
+    try {
+      const payloadPermissions: Record<string, Record<string, boolean>> = {
+        ...rbacPermissions,
+        admin_it: {
+          ...(rbacPermissions.admin_it ?? {}),
+          admin_it: true,
+        },
+      };
+      await api.put('/admin/it/rbac', { permissions: payloadPermissions });
+      await refreshMyMenus();
+      setSuccessMsg(
+        isEn
+          ? 'RBAC menu permissions saved and applied.'
+          : 'Perubahan RBAC & akses menu berhasil disimpan dan diterapkan.'
+      );
+    } catch (err) {
+      setError(
+        extractErrorMessage(
+          err,
+          isEn ? 'Failed to save RBAC permissions' : 'Gagal menyimpan perubahan RBAC'
+        )
+      );
+    } finally {
+      setRbacSaving(false);
+    }
+  };
 
   // Initial load for telemetry
   useEffect(() => {
@@ -360,7 +491,9 @@ export const AdminITPage: React.FC = () => {
 
     try {
       if (dbModalMode === 'create') {
-        await api.post(`/admin/it/db/tables/${encodeURIComponent(selectedTable)}`, payload);
+        await api.post(`/admin/it/db/tables/${encodeURIComponent(selectedTable)}`, {
+          data: payload,
+        });
         setSuccessMsg(
           isEn
             ? `New row added to ${selectedTable}.`
@@ -369,7 +502,7 @@ export const AdminITPage: React.FC = () => {
       } else if (dbModalMode === 'edit' && dbEditingId) {
         await api.put(
           `/admin/it/db/tables/${encodeURIComponent(selectedTable)}/${encodeURIComponent(dbEditingId)}`,
-          payload
+          { data: payload }
         );
         setSuccessMsg(
           isEn
@@ -420,8 +553,18 @@ export const AdminITPage: React.FC = () => {
 
   const maxTraffic = useMemo(() => {
     const hist = telemetry?.traffic_history ?? [];
-    return Math.max(1, ...hist.map((p) => p.requests));
+    return Math.max(1, ...hist.map((p) => p.requests ?? 0));
   }, [telemetry]);
+
+  const cpuPercent = telemetry?.cpu_percent ?? 0;
+  const goroutines = telemetry?.num_goroutines ?? telemetry?.goroutines ?? 0;
+  const processMemMb = telemetry?.memory_alloc_mb ?? telemetry?.memory_process_mb ?? 0;
+  const hostMemUsedMb = telemetry?.host_mem_used_mb ?? telemetry?.memory_host_used_mb ?? 0;
+  const hostMemTotalMb = telemetry?.host_mem_total_mb ?? telemetry?.memory_host_total_mb ?? 0;
+  const hostMemPercent = telemetry?.host_mem_percent ?? telemetry?.memory_host_percent ?? 0;
+  const rpsValue = telemetry?.requests_per_sec ?? telemetry?.rps ?? 0;
+  const totalRequests = telemetry?.total_requests ?? 0;
+  const blockedCount = telemetry?.active_blocked_ips ?? telemetry?.blocked_requests ?? 0;
 
   return (
     <div className="space-y-6">
@@ -461,6 +604,15 @@ export const AdminITPage: React.FC = () => {
                   label: isEn ? 'Database Explorer & CRUD' : 'Eksplorasi & CRUD Database',
                   icon: Database,
                 },
+                ...(isAdminIT
+                  ? [
+                      {
+                        id: 'rbac' as const,
+                        label: isEn ? 'RBAC & Menu Access' : 'RBAC & Akses Menu',
+                        icon: KeyRound,
+                      },
+                    ]
+                  : []),
               ] as const
             ).map((tab) => {
               const Icon = tab.icon;
@@ -577,16 +729,16 @@ export const AdminITPage: React.FC = () => {
                 <Cpu className="h-4 w-4 text-[#8A6100]" />
               </div>
               <p className="mt-2 text-2xl font-extrabold text-[#2A261E]">
-                {telemetry ? `${telemetry.cpu_percent.toFixed(1)}%` : '--'}
+                {telemetry ? `${cpuPercent.toFixed(1)}%` : '--'}
               </p>
               <div className="mt-2 h-2 w-full overflow-hidden rounded-full bg-[#EAE4D6]">
                 <div
                   className="h-full rounded-full bg-[#D9A404] transition-all"
-                  style={{ width: `${Math.min(100, telemetry?.cpu_percent ?? 0)}%` }}
+                  style={{ width: `${Math.min(100, cpuPercent)}%` }}
                 />
               </div>
               <p className="mt-2 text-xs text-[#6F685A]">
-                {telemetry ? `${telemetry.goroutines} Goroutines` : '--'}
+                {telemetry ? `${goroutines} Goroutines` : '--'}
               </p>
             </div>
 
@@ -598,11 +750,11 @@ export const AdminITPage: React.FC = () => {
                 <HardDrive className="h-4 w-4 text-[#1B5E91]" />
               </div>
               <p className="mt-2 text-2xl font-extrabold text-[#2A261E]">
-                {telemetry ? `${telemetry.memory_process_mb.toFixed(0)} MB` : '--'}
+                {telemetry ? `${processMemMb.toFixed(0)} MB` : '--'}
               </p>
               <p className="mt-2 text-xs text-[#6F685A]">
                 {telemetry
-                  ? `Host: ${telemetry.memory_host_used_mb.toFixed(0)} / ${telemetry.memory_host_total_mb.toFixed(0)} MB (${telemetry.memory_host_percent.toFixed(1)}%)`
+                  ? `Host: ${hostMemUsedMb.toFixed(0)} / ${hostMemTotalMb.toFixed(0)} MB (${hostMemPercent.toFixed(1)}%)`
                   : '--'}
               </p>
             </div>
@@ -615,11 +767,11 @@ export const AdminITPage: React.FC = () => {
                 <Activity className="h-4 w-4 text-[#0F6B46]" />
               </div>
               <p className="mt-2 text-2xl font-extrabold text-[#2A261E]">
-                {telemetry ? `${telemetry.rps} RPS` : '--'}
+                {telemetry ? `${rpsValue} RPS` : '--'}
               </p>
               <p className="mt-2 text-xs text-[#6F685A]">
                 {telemetry
-                  ? `${isEn ? 'Total' : 'Total'}: ${telemetry.total_requests.toLocaleString()} • ${isEn ? 'Blocked' : 'Diblokir'}: ${telemetry.blocked_requests.toLocaleString()}`
+                  ? `${isEn ? 'Total' : 'Total'}: ${totalRequests.toLocaleString()} • ${isEn ? 'Blocked' : 'Diblokir'}: ${blockedCount.toLocaleString()}`
                   : '--'}
               </p>
             </div>
@@ -728,28 +880,44 @@ export const AdminITPage: React.FC = () => {
                     </tr>
                   ) : (
                     telemetry.top_ips.map((ipItem) => {
+                      const ipAddr = ipItem.ip_address ?? ipItem.ip ?? '-';
+                      const reqCount = ipItem.requests_last_60s ?? ipItem.requests ?? 0;
+                      const ipRps =
+                        ipItem.rps ??
+                        (ipItem.requests_last_10s !== undefined
+                          ? Number((ipItem.requests_last_10s / 10).toFixed(1))
+                          : '-');
+                      const ipStatus =
+                        ipItem.status ??
+                        (ipItem.is_blocked
+                          ? 'blocked'
+                          : (ipItem.requests_last_10s ?? 0) >= 50
+                            ? 'warning'
+                            : 'normal');
                       const alreadyBlocked =
-                        ipItem.status.toLowerCase() === 'blocked' || blockedIpSet.has(ipItem.ip);
+                        Boolean(ipItem.is_blocked) ||
+                        ipStatus.toLowerCase() === 'blocked' ||
+                        blockedIpSet.has(ipAddr);
                       return (
-                        <tr key={ipItem.ip}>
+                        <tr key={ipAddr}>
                           <td className="py-3 font-mono font-semibold text-[#2A261E]">
-                            {ipItem.ip}
+                            {ipAddr}
                           </td>
                           <td className="py-3 text-[#2A261E]">
-                            {ipItem.requests.toLocaleString()}
+                            {reqCount.toLocaleString()}
                           </td>
-                          <td className="py-3 text-[#6F685A]">{ipItem.rps ?? '-'}</td>
+                          <td className="py-3 text-[#6F685A]">{ipRps}</td>
                           <td className="py-3">
-                            <PastelBadge tone={getIpStatusTone(ipItem.status)}>
-                              {ipItem.status}
+                            <PastelBadge tone={getIpStatusTone(ipStatus)}>
+                              {ipStatus}
                             </PastelBadge>
                           </td>
                           <td className="py-3 text-right">
                             <button
                               type="button"
-                              disabled={alreadyBlocked || blockingIp === ipItem.ip}
+                              disabled={alreadyBlocked || blockingIp === ipAddr}
                               onClick={() =>
-                                handleBlockIp(ipItem.ip, `Quick block from Top IPs (${ipItem.status})`)
+                                handleBlockIp(ipAddr, `Quick block from Top IPs (${ipStatus})`)
                               }
                               className="inline-flex items-center gap-1 rounded-full border border-[#F6CCB9] bg-[#FCE8DF] px-3 py-1 text-[11px] font-bold text-[#9E4221] hover:bg-[#f9d7c7] disabled:opacity-50"
                             >
@@ -807,11 +975,13 @@ export const AdminITPage: React.FC = () => {
                             {ev.ip_address}
                           </td>
                           <td className="py-3">
-                            <PastelBadge tone="lavender">{ev.attack_type}</PastelBadge>
+                            <PastelBadge tone="lavender">
+                              {ev.threat_type ?? ev.attack_type ?? 'WAF'}
+                            </PastelBadge>
                           </td>
                           <td className="py-3">
-                            <PastelBadge tone={getSeverityTone(ev.severity)}>
-                              {ev.severity}
+                            <PastelBadge tone={getSeverityTone(ev.severity ?? 'low')}>
+                              {ev.severity ?? 'low'}
                             </PastelBadge>
                           </td>
                           <td className="py-3 font-mono text-[#5A5346]">
@@ -1168,6 +1338,123 @@ export const AdminITPage: React.FC = () => {
                   <ChevronRight className="h-3.5 w-3.5" />
                 </button>
               </div>
+            </div>
+          )}
+        </section>
+      )}
+
+      {/* TAB 4: RBAC & MENU ACCESS (admin_it only) */}
+      {isAdminIT && activeTab === 'rbac' && (
+        <section className="veylix-card p-6 space-y-5">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 className="text-lg font-extrabold text-[#2A261E]">
+                {isEn ? 'Dynamic RBAC Menu Matrix' : 'Matriks RBAC & Akses Menu Dinamis'}
+              </h2>
+              <p className="text-xs text-[#6F685A]">
+                {isEn
+                  ? 'Manage sidebar & route access per role. Admin IT access to IT Center is permanently locked.'
+                  : 'Kelola akses menu sidebar & rute per peran. Akses Admin IT ke Pusat IT dikunci permanen.'}
+              </p>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={handleResetDefaultMitra}
+                disabled={rbacLoading || !rbacMatrix}
+                className="inline-flex items-center gap-1.5 rounded-full border border-[#E4DEC9] bg-white px-4 py-2 text-xs font-bold text-[#5A5346] hover:bg-[#EAE4D6]/60 disabled:opacity-50"
+              >
+                <RotateCcw className="h-3.5 w-3.5" />
+                <span>{isEn ? 'Reset Default Mitra' : 'Reset Default Mitra'}</span>
+              </button>
+              <button
+                type="button"
+                onClick={handleSaveRbac}
+                disabled={rbacSaving || rbacLoading || !rbacMatrix}
+                className="inline-flex items-center gap-1.5 rounded-full bg-[#2A261E] px-5 py-2 text-xs font-bold text-[#FDE896] hover:opacity-90 disabled:opacity-50"
+              >
+                <Save className="h-3.5 w-3.5" />
+                <span>
+                  {rbacSaving
+                    ? isEn
+                      ? 'Saving...'
+                      : 'Menyimpan...'
+                    : isEn
+                      ? 'Save RBAC Changes'
+                      : 'Simpan Perubahan RBAC'}
+                </span>
+              </button>
+            </div>
+          </div>
+
+          {rbacLoading ? (
+            <div className="py-10 text-center text-xs font-medium text-[#6F685A]">
+              {isEn ? 'Loading RBAC matrix...' : 'Memuat matriks RBAC...'}
+            </div>
+          ) : rbacMatrix ? (
+            <div className="overflow-x-auto rounded-2xl border border-[#E4DEC9] bg-white">
+              <table className="w-full text-left text-xs">
+                <thead className="border-b border-[#E4DEC9] bg-[#FBF9F4] text-[#6F685A]">
+                  <tr>
+                    <th className="px-4 py-3 font-bold">
+                      {isEn ? 'Menu / Route' : 'Menu / Rute'}
+                    </th>
+                    <th className="px-3 py-3 font-bold">
+                      {isEn ? 'Group' : 'Grup'}
+                    </th>
+                    {rbacMatrix.roles.map((r) => (
+                      <th key={r.key} className="px-4 py-3 text-center font-bold">
+                        <div className="text-[#2A261E]">{isEn ? r.label_en : r.label}</div>
+                        <div className="text-[10px] font-normal text-[#6F685A]">{r.key}</div>
+                      </th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[#EFECE3]">
+                  {rbacMatrix.menus.map((menu) => (
+                    <tr key={menu.key} className="hover:bg-[#FBF9F4]/70">
+                      <td className="px-4 py-3 font-semibold text-[#2A261E]">
+                        <div>{isEn ? menu.label_en : menu.label}</div>
+                        <div className="font-mono text-[10px] text-[#6F685A]">{menu.key}</div>
+                      </td>
+                      <td className="px-3 py-3">
+                        <span className="rounded-full bg-[#EAE4D6] px-2.5 py-0.5 text-[10px] font-bold uppercase text-[#5A5346]">
+                          {menu.group}
+                        </span>
+                      </td>
+                      {rbacMatrix.roles.map((r) => {
+                        const isLocked = r.key === 'admin_it' && menu.key === 'admin_it';
+                        const checked = isLocked
+                          ? true
+                          : Boolean(rbacPermissions[r.key]?.[menu.key]);
+                        return (
+                          <td key={`${r.key}-${menu.key}`} className="px-4 py-3 text-center">
+                            <label className="inline-flex items-center justify-center gap-1">
+                              <input
+                                type="checkbox"
+                                checked={checked}
+                                disabled={isLocked}
+                                aria-label={`${r.key}-${menu.key}`}
+                                data-testid={`rbac-toggle-${r.key}-${menu.key}`}
+                                onChange={() => handleToggleRbac(r.key, menu.key)}
+                                className="h-4 w-4 accent-[#2A261E] cursor-pointer disabled:cursor-not-allowed disabled:opacity-60"
+                              />
+                              {isLocked && (
+                                <Lock className="h-3 w-3 text-[#8A6100]" aria-label="Locked" />
+                              )}
+                            </label>
+                          </td>
+                        );
+                      })}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          ) : (
+            <div className="py-8 text-center text-xs text-[#6F685A]">
+              {isEn ? 'No RBAC configuration found.' : 'Konfigurasi RBAC tidak tersedia.'}
             </div>
           )}
         </section>

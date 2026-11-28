@@ -11,6 +11,15 @@ import (
 
 // RequireRoles restricts access to users possessing at least one of the specified roles
 func RequireRoles(allowedRoles ...string) gin.HandlerFunc {
+	return requireRoles(true, allowedRoles...)
+}
+
+// RequireStrictRoles restricts access strictly to the specified roles without super_admin bypass
+func RequireStrictRoles(allowedRoles ...string) gin.HandlerFunc {
+	return requireRoles(false, allowedRoles...)
+}
+
+func requireRoles(allowSuperAdminBypass bool, allowedRoles ...string) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		roleVal, exists := c.Get(CtxRole)
 		if !exists {
@@ -24,8 +33,8 @@ func RequireRoles(allowedRoles ...string) gin.HandlerFunc {
 			return
 		}
 
-		// Super admin always has bypass privilege
-		if userRole == "super_admin" {
+		// Super admin always has bypass privilege unless strict role check is enforced
+		if allowSuperAdminBypass && userRole == "super_admin" {
 			c.Next()
 			return
 		}

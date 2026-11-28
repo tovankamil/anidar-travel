@@ -67,30 +67,50 @@ export const AppRoutes: React.FC = () => (
 
     <Route element={<ProtectedRoute />}>
       <Route element={<VeylixLayout />}>
-        <Route path="/dashboard" element={<OverviewPage />} />
-        <Route path="/packages" element={<UmrohPackagesPage />} />
-        <Route path="/payment" element={<PaymentPage />} />
-        <Route path="/disbursement" element={<DisbursementPage />} />
-        <Route path="/voice-doa" element={<VoiceDoaPage />} />
-        <Route path="/passport-ocr" element={<PassportOcrPage />} />
-        <Route path="/shop" element={<ShopPage />} />
-        <Route path="/profile" element={<ProfilePage />} />
+        <Route element={<ProtectedRoute menuKey="dashboard" />}>
+          <Route path="/dashboard" element={<OverviewPage />} />
+        </Route>
+        <Route element={<ProtectedRoute allowedRoles={['agent', 'jamaah']} menuKey="packages" />}>
+          <Route path="/packages" element={<UmrohPackagesPage />} />
+        </Route>
+        <Route element={<ProtectedRoute allowedRoles={['agent', 'jamaah']} menuKey="payment" />}>
+          <Route path="/payment" element={<PaymentPage />} />
+        </Route>
+        <Route element={<ProtectedRoute allowedRoles={['agent', 'jamaah']} menuKey="disbursement" />}>
+          <Route path="/disbursement" element={<DisbursementPage />} />
+        </Route>
+        <Route element={<ProtectedRoute allowedRoles={['agent', 'jamaah']} menuKey="voice_doa" />}>
+          <Route path="/voice-doa" element={<VoiceDoaPage />} />
+        </Route>
+        <Route element={<ProtectedRoute menuKey="passport_ocr" />}>
+          <Route path="/passport-ocr" element={<PassportOcrPage />} />
+        </Route>
+        <Route element={<ProtectedRoute allowedRoles={['agent', 'jamaah']} menuKey="shop" />}>
+          <Route path="/shop" element={<ShopPage />} />
+        </Route>
+        <Route element={<ProtectedRoute menuKey="profile" />}>
+          <Route path="/profile" element={<ProfilePage />} />
+        </Route>
 
-        <Route element={<ProtectedRoute allowedRoles={['super_admin', 'finance']} />}>
+        <Route element={<ProtectedRoute allowedRoles={['super_admin', 'finance']} menuKey="admin_finance" />}>
           <Route path="/admin/finance" element={<FinanceApprovalPage />} />
+        </Route>
+        <Route element={<ProtectedRoute allowedRoles={['super_admin', 'finance']} menuKey="admin_notifications" />}>
           <Route path="/admin/notifications" element={<NotificationLogsPage />} />
         </Route>
 
-        <Route element={<ProtectedRoute allowedRoles={['logistics', 'super_admin']} />}>
+        <Route element={<ProtectedRoute allowedRoles={['logistics', 'super_admin']} menuKey="admin_logistics" />}>
           <Route path="/admin/logistics" element={<LogisticsOrdersPage />} />
         </Route>
 
-        <Route element={<ProtectedRoute allowedRoles={['admin_it', 'super_admin']} />}>
+        <Route element={<ProtectedRoute allowedRoles={['admin_it', 'super_admin']} menuKey="admin_it" />}>
           <Route path="/admin/it" element={<AdminITPage />} />
         </Route>
 
-        <Route element={<ProtectedRoute allowedRoles={['super_admin']} />}>
+        <Route element={<ProtectedRoute allowedRoles={['super_admin']} menuKey="admin_genealogy" />}>
           <Route path="/admin/genealogy" element={<GenealogyAdminPage />} />
+        </Route>
+        <Route element={<ProtectedRoute allowedRoles={['super_admin']} menuKey="admin_fraud" />}>
           <Route path="/admin/fraud" element={<FraudMonitorPage />} />
         </Route>
       </Route>
