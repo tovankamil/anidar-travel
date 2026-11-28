@@ -23,6 +23,7 @@ import {
   ShieldCheck,
   Trash2,
   Unlock,
+  UserX,
   X,
 } from 'lucide-react';
 import { api, extractErrorMessage } from '../../lib/api';
@@ -79,6 +80,33 @@ function getHttpStatusTone(code: number): 'mint' | 'amber' | 'peach' {
   return 'mint';
 }
 
+function formatGeoLocation(item: {
+  city?: string;
+  region?: string;
+  country?: string;
+}): string {
+  const parts = [item.city, item.region, item.country]
+    .map((p) => p?.trim())
+    .filter((p): p is string => Boolean(p));
+  return parts.length > 0 ? parts.join(', ') : '-';
+}
+
+function getThreatTone(threat: string): 'peach' | 'amber' | 'lavender' {
+  const t = threat.toUpperCase();
+  if (
+    t.includes('PRIVILEGE_ESCALATION') ||
+    t.includes('JWT_TAMPER') ||
+    t.includes('SQL') ||
+    t.includes('BRUTE_FORCE')
+  ) {
+    return 'peach';
+  }
+  if (t.includes('XSS') || t.includes('PATH_TRAVERSAL') || t.includes('DDOS')) {
+    return 'amber';
+  }
+  return 'lavender';
+}
+
 export const AdminITPage: React.FC = () => {
   const { user, refreshMyMenus } = useAuthStore();
   const { locale } = useLangStore();
@@ -105,6 +133,8 @@ export const AdminITPage: React.FC = () => {
   const [blockReasonInput, setBlockReasonInput] = useState('');
   const [blockingIp, setBlockingIp] = useState<string | null>(null);
   const [unblockingIp, setUnblockingIp] = useState<string | null>(null);
+  const [suspendingUserId, setSuspendingUserId] = useState<string | null>(null);
+  const [suspendedUserIds, setSuspendedUserIds] = useState<Record<string, boolean>>({});
 
   // Tab 2: Activity Log
   const [activityLogs, setActivityLogs] = useState<ActivityLogItem[]>([]);
@@ -438,6 +468,37 @@ export const AdminITPage: React.FC = () => {
       );
     } finally {
       setUnblockingIp(null);
+    }
+  };
+
+  const handleSuspendUser = async (ev: WafEvent) => {
+    if (!ev.user_id) return;
+    const uid = ev.user_id;
+    const threat = ev.threat_type ?? ev.attack_type ?? 'WAF_ATTACK';
+    setSuspendingUserId(uid);
+    setError(null);
+    setSuccessMsg(null);
+    try {
+      await api.post('/admin/it/security/suspend-user', {
+        user_id: uid,
+        reason: `Suspended from WAF Event (${threat}) on ${ev.path}`,
+      });
+      setSuspendedUserIds((prev) => ({ ...prev, [uid]: true }));
+      const actorLabel = ev.username || uid;
+      setSuccessMsg(
+        isEn
+          ? `Account ${actorLabel} has been suspended.`
+          : `Akun ${actorLabel} berhasil disuspend.`
+      );
+    } catch (err) {
+      setError(
+        extractErrorMessage(
+          err,
+          isEn ? 'Failed to suspend account' : 'Gagal melakukan suspend akun'
+        )
+      );
+    } finally {
+      setSuspendingUserId(null);
     }
   };
 
@@ -865,6 +926,9 @@ export const AdminITPage: React.FC = () => {
                 <thead>
                   <tr className="border-b border-[#E4DEC9] text-[#6F685A]">
                     <th className="pb-3 font-semibold">IP Address</th>
+                    <th className="pb-3 font-semibold">
+                      {isEn ? 'Location / Region & ISP' : 'Lokasi / Wilayah & ISP'}
+                    </th>
                     <th className="pb-3 font-semibold">{isEn ? 'Requests' : 'Jumlah Request'}</th>
                     <th className="pb-3 font-semibold">RPS</th>
                     <th className="pb-3 font-semibold">Status</th>
@@ -874,13 +938,14 @@ export const AdminITPage: React.FC = () => {
                 <tbody className="divide-y divide-[#E4DEC9]/60">
                   {!telemetry?.top_ips || telemetry.top_ips.length === 0 ? (
                     <tr>
-                      <td colSpan={5} className="py-6 text-center text-[#6F685A]">
+                      <td colSpan={6} className="py-6 text-center text-[#6F685A]">
                         {isEn ? 'No active IP traffic data.' : 'Belum ada data trafik IP aktif.'}
                       </td>
                     </tr>
                   ) : (
                     telemetry.top_ips.map((ipItem) => {
                       const ipAddr = ipItem.ip_address ?? ipItem.ip ?? '-';
+                      const locationStr = formatGeoLocation(ipItem);
                       const reqCount = ipItem.requests_last_60s ?? ipItem.requests ?? 0;
                       const ipRps =
                         ipItem.rps ??
@@ -902,6 +967,17 @@ export const AdminITPage: React.FC = () => {
                         <tr key={ipAddr}>
                           <td className="py-3 font-mono font-semibold text-[#2A261E]">
                             {ipAddr}
+                          </td>
+                          <td className="py-3">
+                            <div className="flex flex-wrap items-center gap-1.5 font-medium text-[#2A261E]">
+                              {ipItem.country_code && (
+                                <PastelBadge tone="ice">{ipItem.country_code}</PastelBadge>
+                              )}
+                              <span>{locationStr}</span>
+                            </div>
+                            <p className="mt-0.5 text-[11px] text-[#6F685A]">
+                              {ipItem.isp?.trim() || '-'}
+                            </p>
                           </td>
                           <td className="py-3 text-[#2A261E]">
                             {reqCount.toLocaleString()}
@@ -955,41 +1031,109 @@ export const AdminITPage: React.FC = () => {
                     <tr className="border-b border-[#E4DEC9] text-[#6F685A]">
                       <th className="pb-3 font-semibold">{isEn ? 'Time' : 'Waktu'}</th>
                       <th className="pb-3 font-semibold">IP Address</th>
+                      <th className="pb-3 font-semibold">{isEn ? 'Actor / Mitra' : 'Aktor / Mitra'}</th>
+                      <th className="pb-3 font-semibold">{isEn ? 'Location' : 'Lokasi'}</th>
                       <th className="pb-3 font-semibold">{isEn ? 'Attack Type' : 'Tipe Serangan'}</th>
                       <th className="pb-3 font-semibold">Severity</th>
                       <th className="pb-3 font-semibold">Path</th>
+                      <th className="pb-3 text-right font-semibold">{isEn ? 'Action' : 'Aksi'}</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-[#E4DEC9]/60">
                     {wafEvents.length === 0 ? (
                       <tr>
-                        <td colSpan={5} className="py-6 text-center text-[#6F685A]">
+                        <td colSpan={8} className="py-6 text-center text-[#6F685A]">
                           {isEn ? 'No WAF threats recorded.' : 'Tidak ada ancaman WAF tercatat.'}
                         </td>
                       </tr>
                     ) : (
-                      wafEvents.map((ev) => (
-                        <tr key={ev.id}>
-                          <td className="py-3 text-[#6F685A]">{formatDateTime(ev.created_at)}</td>
-                          <td className="py-3 font-mono font-semibold text-[#2A261E]">
-                            {ev.ip_address}
-                          </td>
-                          <td className="py-3">
-                            <PastelBadge tone="lavender">
-                              {ev.threat_type ?? ev.attack_type ?? 'WAF'}
-                            </PastelBadge>
-                          </td>
-                          <td className="py-3">
-                            <PastelBadge tone={getSeverityTone(ev.severity ?? 'low')}>
-                              {ev.severity ?? 'low'}
-                            </PastelBadge>
-                          </td>
-                          <td className="py-3 font-mono text-[#5A5346]">
-                            {ev.method ? `${ev.method} ` : ''}
-                            {ev.path}
-                          </td>
-                        </tr>
-                      ))
+                      wafEvents.map((ev) => {
+                        const threatLabel = ev.threat_type ?? ev.attack_type ?? 'WAF';
+                        const locationStr = formatGeoLocation(ev);
+                        const ipBlocked = blockedIpSet.has(ev.ip_address);
+                        const userSuspended = ev.user_id ? Boolean(suspendedUserIds[ev.user_id]) : false;
+                        return (
+                          <tr key={ev.id}>
+                            <td className="py-3 text-[#6F685A]">{formatDateTime(ev.created_at)}</td>
+                            <td className="py-3 font-mono font-semibold text-[#2A261E]">
+                              {ev.ip_address}
+                            </td>
+                            <td className="py-3">
+                              <div className="flex flex-wrap items-center gap-1.5">
+                                <span className="font-semibold text-[#2A261E]">
+                                  {ev.username?.trim() || 'Anonymous'}
+                                </span>
+                                {ev.role && (
+                                  <PastelBadge tone={ev.role === 'agent' ? 'peach' : 'ice'}>
+                                    {ev.role}
+                                  </PastelBadge>
+                                )}
+                              </div>
+                            </td>
+                            <td className="py-3">
+                              <div className="flex flex-wrap items-center gap-1.5 text-[#2A261E]">
+                                {ev.country_code && (
+                                  <PastelBadge tone="ice">{ev.country_code}</PastelBadge>
+                                )}
+                                <span>{locationStr}</span>
+                              </div>
+                            </td>
+                            <td className="py-3">
+                              <PastelBadge tone={getThreatTone(threatLabel)}>
+                                <span className="font-mono">{threatLabel}</span>
+                              </PastelBadge>
+                            </td>
+                            <td className="py-3">
+                              <PastelBadge tone={getSeverityTone(ev.severity ?? 'low')}>
+                                {ev.severity ?? 'low'}
+                              </PastelBadge>
+                            </td>
+                            <td className="py-3 font-mono text-[#5A5346]">
+                              {ev.method ? `${ev.method} ` : ''}
+                              {ev.path}
+                            </td>
+                            <td className="py-3 text-right">
+                              <div className="flex flex-wrap items-center justify-end gap-1.5">
+                                {!ipBlocked && (
+                                  <button
+                                    type="button"
+                                    disabled={blockingIp === ev.ip_address}
+                                    onClick={() =>
+                                      handleBlockIp(
+                                        ev.ip_address,
+                                        `Quick block from WAF Event (${threatLabel})`
+                                      )
+                                    }
+                                    className="inline-flex items-center gap-1 rounded-full border border-[#F6CCB9] bg-[#FCE8DF] px-2.5 py-1 text-[11px] font-bold text-[#9E4221] hover:bg-[#f9d7c7] disabled:opacity-50"
+                                  >
+                                    <Ban className="h-3 w-3" />
+                                    <span>{isEn ? 'Block IP' : 'Blokir IP'}</span>
+                                  </button>
+                                )}
+                                {ev.user_id && (
+                                  <button
+                                    type="button"
+                                    disabled={userSuspended || suspendingUserId === ev.user_id}
+                                    onClick={() => handleSuspendUser(ev)}
+                                    className="inline-flex items-center gap-1 rounded-full border border-[#F6CCB9] bg-[#2A261E] px-2.5 py-1 text-[11px] font-bold text-[#FDE896] hover:bg-[#3d372c] disabled:opacity-50"
+                                  >
+                                    <UserX className="h-3 w-3" />
+                                    <span>
+                                      {userSuspended
+                                        ? isEn
+                                          ? 'Suspended'
+                                          : 'Disuspend'
+                                        : isEn
+                                          ? 'Suspend Account'
+                                          : 'Suspend Akun'}
+                                    </span>
+                                  </button>
+                                )}
+                              </div>
+                            </td>
+                          </tr>
+                        );
+                      })
                     )}
                   </tbody>
                 </table>

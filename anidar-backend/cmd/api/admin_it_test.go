@@ -18,8 +18,11 @@ import (
 func TestAdminIT_RBACAndEndpoints(t *testing.T) {
 	router, cfg, db := setupTestEngineWithDB(t)
 
-	// Ensure migration 000005 is applied idempotently on the test DB
+	// Ensure migrations 000005 and 000007 are applied idempotently on the test DB
 	if sqlBytes, err := os.ReadFile("db/migrations/000005_admin_it_activity_waf.up.sql"); err == nil {
+		_ = db.Exec(string(sqlBytes)).Error
+	}
+	if sqlBytes, err := os.ReadFile("db/migrations/000007_waf_geo_mitra_threat.up.sql"); err == nil {
 		_ = db.Exec(string(sqlBytes)).Error
 	}
 
@@ -104,5 +107,53 @@ func TestAdminIT_RBACAndEndpoints(t *testing.T) {
 		t.Fatalf("expected 200 on unblock-ip, got %d (%s)", wUnblock.Code, wUnblock.Body.String())
 	}
 
-	_ = db // keep db reference used
+	// 6. Verify PRIVILEGE_ESCALATION was recorded in waf_events for the agent's forbidden telemetry attempt
+	var privEscCount int64
+	for i := 0; i < 10; i++ {
+		_ = db.Model(&domain.WafEvent{}).
+			Where("threat_type = ? AND role = ? AND path = ?", "PRIVILEGE_ESCALATION", domain.RoleAgent, "/api/v1/admin/it/telemetry").
+			Count(&privEscCount).Error
+		if privEscCount > 0 {
+			break
+		}
+		time.Sleep(50 * time.Millisecond)
+	}
+	if privEscCount == 0 {
+		t.Fatalf("expected PRIVILEGE_ESCALATION WafEvent to be recorded for agent accessing /api/v1/admin/it/telemetry")
+	}
+
+	// 7. Suspend & Unsuspend Mitra/User via Admin IT Security API
+	var targetUser domain.User
+	if err := db.Where("role = ?", domain.RoleAgent).First(&targetUser).Error; err == nil {
+		suspendBody, _ := json.Marshal(domain.SuspendUserRequest{UserID: targetUser.ID.String(), Reason: "Suspected cracking"})
+		reqSuspend := httptest.NewRequest(http.MethodPost, "/api/v1/admin/it/security/suspend-user", bytes.NewReader(suspendBody))
+		reqSuspend.Header.Set("Content-Type", "application/json")
+		reqSuspend.Header.Set("Authorization", "Bearer "+adminTokens.AccessToken)
+		wSuspend := httptest.NewRecorder()
+		router.ServeHTTP(wSuspend, reqSuspend)
+		if wSuspend.Code != http.StatusOK {
+			t.Fatalf("expected 200 on suspend-user, got %d (%s)", wSuspend.Code, wSuspend.Body.String())
+		}
+
+		var updated domain.User
+		_ = db.Where("id = ?", targetUser.ID).First(&updated).Error
+		if updated.IsActive {
+			t.Fatalf("expected user %s to be inactive after suspend-user", targetUser.ID)
+		}
+
+		unsuspendBody, _ := json.Marshal(domain.SuspendUserRequest{UserID: targetUser.ID.String()})
+		reqUnsuspend := httptest.NewRequest(http.MethodPost, "/api/v1/admin/it/security/unsuspend-user", bytes.NewReader(unsuspendBody))
+		reqUnsuspend.Header.Set("Content-Type", "application/json")
+		reqUnsuspend.Header.Set("Authorization", "Bearer "+adminTokens.AccessToken)
+		wUnsuspend := httptest.NewRecorder()
+		router.ServeHTTP(wUnsuspend, reqUnsuspend)
+		if wUnsuspend.Code != http.StatusOK {
+			t.Fatalf("expected 200 on unsuspend-user, got %d (%s)", wUnsuspend.Code, wUnsuspend.Body.String())
+		}
+
+		_ = db.Where("id = ?", targetUser.ID).First(&updated).Error
+		if !updated.IsActive {
+			t.Fatalf("expected user %s to be active after unsuspend-user", targetUser.ID)
+		}
+	}
 }

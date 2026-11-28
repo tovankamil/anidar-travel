@@ -335,6 +335,8 @@ func main() {
 				adminITGroup.GET("/waf/blocked-ips", adminITHandler.ListBlockedIPs)
 				adminITGroup.POST("/waf/block-ip", adminITHandler.BlockIP)
 				adminITGroup.POST("/waf/unblock-ip", adminITHandler.UnblockIP)
+				adminITGroup.POST("/security/suspend-user", adminITHandler.SuspendUser)
+				adminITGroup.POST("/security/unsuspend-user", adminITHandler.UnsuspendUser)
 				adminITGroup.GET("/db/tables", adminITHandler.ListTables)
 				adminITGroup.GET("/db/tables/:table", adminITHandler.GetTableRows)
 				adminITGroup.POST("/db/tables/:table", adminITHandler.InsertRow)

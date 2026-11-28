@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"anidar-backend/internal/domain"
+	"anidar-backend/pkg/utils"
 
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
@@ -92,6 +93,12 @@ func ActivityLogMiddleware(db *gorm.DB) gin.HandlerFunc {
 			Action:     action,
 			CreatedAt:  time.Now(),
 		}
+		if cfLoc, ok := utils.ExtractGeoFromHeaders(c); ok {
+			entry.Country = truncateString(cfLoc.Country, 100)
+			entry.CountryCode = truncateString(cfLoc.CountryCode, 16)
+			entry.Region = truncateString(cfLoc.Region, 100)
+			entry.City = truncateString(cfLoc.City, 100)
+		}
 
 		if al.db != nil {
 			select {
@@ -146,6 +153,15 @@ func (al *activityLogger) resolveUsername(userID *uuid.UUID, fallback string) st
 
 func (al *activityLogger) worker() {
 	for entry := range al.ch {
+		if entry.Country == "" && entry.IPAddress != "" {
+			if w := GetDefaultWAF(); w != nil && w.GeoResolver() != nil {
+				loc := w.GeoResolver().Resolve(entry.IPAddress)
+				entry.Country = truncateString(loc.Country, 100)
+				entry.CountryCode = truncateString(loc.CountryCode, 16)
+				entry.Region = truncateString(loc.Region, 100)
+				entry.City = truncateString(loc.City, 100)
+			}
+		}
 		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
 		_ = al.db.WithContext(ctx).Create(&entry).Error
 		cancel()

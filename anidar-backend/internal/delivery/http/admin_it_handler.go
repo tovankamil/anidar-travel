@@ -298,3 +298,39 @@ func (h *AdminITHandler) UpdateRBACMatrix(c *gin.Context) {
 	}
 	utils.JSONSuccess(c, http.StatusOK, "Matriks RBAC berhasil diperbarui", res)
 }
+
+// SuspendUser deactivates a user/Mitra account caught in suspicious activity.
+// POST /api/v1/admin/it/security/suspend-user
+func (h *AdminITHandler) SuspendUser(c *gin.Context) {
+	h.setUserActive(c, false, "Akun pengguna berhasil dinonaktifkan (suspended)")
+}
+
+// UnsuspendUser reactivates a previously suspended user/Mitra account.
+// POST /api/v1/admin/it/security/unsuspend-user
+func (h *AdminITHandler) UnsuspendUser(c *gin.Context) {
+	h.setUserActive(c, true, "Akun pengguna berhasil diaktifkan kembali")
+}
+
+func (h *AdminITHandler) setUserActive(c *gin.Context, active bool, successMsg string) {
+	var req domain.SuspendUserRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		utils.JSONError(c, http.StatusBadRequest, "Payload user_id tidak valid", err.Error())
+		return
+	}
+
+	user, err := h.svc.SetUserActiveStatus(c.Request.Context(), req.UserID, active)
+	if err != nil {
+		if errors.Is(err, service.ErrInvalidUserID) {
+			utils.JSONError(c, http.StatusBadRequest, err.Error(), nil)
+			return
+		}
+		if errors.Is(err, service.ErrUserNotFound) {
+			utils.JSONError(c, http.StatusNotFound, err.Error(), nil)
+			return
+		}
+		utils.JSONError(c, http.StatusInternalServerError, "Gagal memperbarui status akun pengguna", err.Error())
+		return
+	}
+
+	utils.JSONSuccess(c, http.StatusOK, successMsg, user)
+}

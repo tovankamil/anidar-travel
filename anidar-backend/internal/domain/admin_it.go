@@ -8,18 +8,22 @@ import (
 
 // ActivityLog represents an API audit trail entry in activity_logs table
 type ActivityLog struct {
-	ID         uuid.UUID  `gorm:"type:uuid;primaryKey;default:gen_random_uuid()" json:"id"`
-	UserID     *uuid.UUID `gorm:"type:uuid" json:"user_id"`
-	Username   string     `gorm:"type:varchar(150)" json:"username"`
-	Role       string     `gorm:"type:varchar(30)" json:"role"`
-	IPAddress  string     `gorm:"type:varchar(64)" json:"ip_address"`
-	UserAgent  string     `gorm:"type:text" json:"user_agent"`
-	Method     string     `gorm:"type:varchar(10)" json:"method"`
-	Path       string     `gorm:"type:text" json:"path"`
-	StatusCode int        `gorm:"type:int" json:"status_code"`
-	LatencyMs  float64    `gorm:"type:double precision" json:"latency_ms"`
-	Action     string     `gorm:"type:varchar(150)" json:"action"`
-	CreatedAt  time.Time  `gorm:"default:CURRENT_TIMESTAMP" json:"created_at"`
+	ID          uuid.UUID  `gorm:"type:uuid;primaryKey;default:gen_random_uuid()" json:"id"`
+	UserID      *uuid.UUID `gorm:"type:uuid" json:"user_id"`
+	Username    string     `gorm:"type:varchar(150)" json:"username"`
+	Role        string     `gorm:"type:varchar(30)" json:"role"`
+	IPAddress   string     `gorm:"type:varchar(64)" json:"ip_address"`
+	Country     string     `gorm:"type:varchar(100);default:''" json:"country"`
+	CountryCode string     `gorm:"type:varchar(16);default:''" json:"country_code"`
+	Region      string     `gorm:"type:varchar(100);default:''" json:"region"`
+	City        string     `gorm:"type:varchar(100);default:''" json:"city"`
+	UserAgent   string     `gorm:"type:text" json:"user_agent"`
+	Method      string     `gorm:"type:varchar(10)" json:"method"`
+	Path        string     `gorm:"type:text" json:"path"`
+	StatusCode  int        `gorm:"type:int" json:"status_code"`
+	LatencyMs   float64    `gorm:"type:double precision" json:"latency_ms"`
+	Action      string     `gorm:"type:varchar(150)" json:"action"`
+	CreatedAt   time.Time  `gorm:"default:CURRENT_TIMESTAMP" json:"created_at"`
 }
 
 func (ActivityLog) TableName() string {
@@ -28,15 +32,23 @@ func (ActivityLog) TableName() string {
 
 // WafEvent represents a security threat or DDoS flood event in waf_events table
 type WafEvent struct {
-	ID             uuid.UUID `gorm:"type:uuid;primaryKey;default:gen_random_uuid()" json:"id"`
-	IPAddress      string    `gorm:"type:varchar(64)" json:"ip_address"`
-	ThreatType     string    `gorm:"type:varchar(50)" json:"threat_type"`
-	Severity       string    `gorm:"type:varchar(20)" json:"severity"`
-	Method         string    `gorm:"type:varchar(10)" json:"method"`
-	Path           string    `gorm:"type:text" json:"path"`
-	PayloadSnippet string    `gorm:"type:text" json:"payload_snippet"`
-	Blocked        bool      `gorm:"default:false" json:"blocked"`
-	CreatedAt      time.Time `gorm:"default:CURRENT_TIMESTAMP" json:"created_at"`
+	ID             uuid.UUID  `gorm:"type:uuid;primaryKey;default:gen_random_uuid()" json:"id"`
+	UserID         *uuid.UUID `gorm:"type:uuid" json:"user_id"`
+	Username       string     `gorm:"type:varchar(150);default:''" json:"username"`
+	Role           string     `gorm:"type:varchar(30);default:''" json:"role"`
+	IPAddress      string     `gorm:"type:varchar(64)" json:"ip_address"`
+	Country        string     `gorm:"type:varchar(100);default:''" json:"country"`
+	CountryCode    string     `gorm:"type:varchar(16);default:''" json:"country_code"`
+	Region         string     `gorm:"type:varchar(100);default:''" json:"region"`
+	City           string     `gorm:"type:varchar(100);default:''" json:"city"`
+	ISP            string     `gorm:"type:varchar(150);default:''" json:"isp"`
+	ThreatType     string     `gorm:"type:varchar(50)" json:"threat_type"`
+	Severity       string     `gorm:"type:varchar(20)" json:"severity"`
+	Method         string     `gorm:"type:varchar(10)" json:"method"`
+	Path           string     `gorm:"type:text" json:"path"`
+	PayloadSnippet string     `gorm:"type:text" json:"payload_snippet"`
+	Blocked        bool       `gorm:"default:false" json:"blocked"`
+	CreatedAt      time.Time  `gorm:"default:CURRENT_TIMESTAMP" json:"created_at"`
 }
 
 func (WafEvent) TableName() string {
@@ -69,6 +81,11 @@ type IPTrafficStat struct {
 	RequestsLast10s int64  `json:"requests_last_10s"`
 	RequestsLast60s int64  `json:"requests_last_60s"`
 	IsBlocked       bool   `json:"is_blocked"`
+	Country         string `json:"country"`
+	CountryCode     string `json:"country_code"`
+	Region          string `json:"region"`
+	City            string `json:"city"`
+	ISP             string `json:"isp"`
 }
 
 // ServerTelemetry represents real-time server, database, traffic, and WAF metrics
@@ -126,6 +143,12 @@ type BlockIPRequest struct {
 // UnblockIPRequest represents a request to unblock an IP address
 type UnblockIPRequest struct {
 	IPAddress string `json:"ip_address" binding:"required"`
+}
+
+// SuspendUserRequest represents a request to suspend or unsuspend a user account
+type SuspendUserRequest struct {
+	UserID string `json:"user_id" binding:"required"`
+	Reason string `json:"reason"`
 }
 
 // RoleMenuPermission represents a dynamic RBAC menu permission entry in role_menu_permissions table

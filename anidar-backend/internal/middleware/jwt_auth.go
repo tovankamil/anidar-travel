@@ -1,6 +1,7 @@
 package middleware
 
 import (
+	"errors"
 	"strings"
 
 	"anidar-backend/pkg/utils"
@@ -34,11 +35,15 @@ func JWTAuth(secretKey string) gin.HandlerFunc {
 		tokenString := strings.TrimSpace(parts[1])
 		claims, err := utils.ValidateToken(tokenString, secretKey)
 		if err != nil {
+			if !errors.Is(err, utils.ErrExpiredToken) {
+				RecordSecurityEvent(c, "JWT_TAMPER", "high", "Invalid or tampered JWT token: "+err.Error(), true)
+			}
 			utils.JSONUnauthorized(c, err.Error())
 			return
 		}
 
 		if claims.TokenType != utils.TokenTypeAccess {
+			RecordSecurityEvent(c, "JWT_TAMPER", "high", "Invalid JWT token type: "+claims.TokenType, true)
 			utils.JSONUnauthorized(c, "Token yang diberikan bukan access token yang sah")
 			return
 		}

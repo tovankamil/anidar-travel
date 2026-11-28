@@ -41,7 +41,17 @@ const mockTelemetry = {
   ],
   top_ips: [
     { ip_address: '185.220.101.1', requests_last_10s: 550, requests_last_60s: 950, is_blocked: false },
-    { ip_address: '103.10.20.30', requests_last_10s: 20, requests_last_60s: 40, is_blocked: false },
+    {
+      ip_address: '103.10.20.30',
+      requests_last_10s: 20,
+      requests_last_60s: 40,
+      is_blocked: false,
+      country: 'Indonesia',
+      country_code: 'ID',
+      region: 'DKI Jakarta',
+      city: 'Jakarta',
+      isp: 'PT Telkom Indonesia',
+    },
   ],
 };
 
@@ -54,6 +64,23 @@ const mockWafEvents = [
     method: 'POST',
     path: '/api/v1/auth/login',
     created_at: '2026-11-28T19:00:00Z',
+  },
+  {
+    id: 'waf-2',
+    ip_address: '103.10.20.30',
+    user_id: 'u-mitra-1',
+    username: 'nakal@mitra.id',
+    role: 'agent',
+    country: 'Indonesia',
+    country_code: 'ID',
+    region: 'DKI Jakarta',
+    city: 'Jakarta',
+    isp: 'PT Telkom Indonesia',
+    threat_type: 'PRIVILEGE_ESCALATION',
+    severity: 'critical',
+    method: 'POST',
+    path: '/api/v1/admin/users',
+    created_at: '2026-11-28T19:05:00Z',
   },
 ];
 
@@ -198,6 +225,36 @@ describe('AdminITPage', () => {
         '/admin/it/waf/blocked-ips/192.168.99.99'
       );
     });
+  });
+
+  it('displays GeoIP location, ISP, Mitra offender attribution, and supports suspending offending account', async () => {
+    mockedApi.post.mockResolvedValue({ data: { success: true, data: {} } });
+
+    render(
+      <MemoryRouter>
+        <AdminITPage />
+      </MemoryRouter>
+    );
+
+    expect(await screen.findByText('42.5%')).toBeInTheDocument();
+    expect(screen.getAllByText('Jakarta, DKI Jakarta, Indonesia').length).toBeGreaterThanOrEqual(1);
+    expect(screen.getByText('PT Telkom Indonesia')).toBeInTheDocument();
+    expect(screen.getByText('nakal@mitra.id')).toBeInTheDocument();
+    expect(screen.getByText('PRIVILEGE_ESCALATION')).toBeInTheDocument();
+
+    const suspendBtn = screen.getByRole('button', { name: /Suspend Akun/i });
+    fireEvent.click(suspendBtn);
+
+    await waitFor(() => {
+      expect(mockedApi.post).toHaveBeenCalledWith('/admin/it/security/suspend-user', {
+        user_id: 'u-mitra-1',
+        reason: 'Suspended from WAF Event (PRIVILEGE_ESCALATION) on /api/v1/admin/users',
+      });
+    });
+
+    expect(
+      await screen.findByText(/Akun nakal@mitra\.id berhasil disuspend\./i)
+    ).toBeInTheDocument();
   });
 
   it('switches to Activity Log tab and displays username & IP address', async () => {

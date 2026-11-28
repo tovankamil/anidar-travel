@@ -6,8 +6,14 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"testing"
+	"time"
+
+	"anidar-backend/internal/domain"
+	"anidar-backend/pkg/utils"
 
 	"github.com/gin-gonic/gin"
+	"github.com/google/uuid"
+	"github.com/stretchr/testify/assert"
 )
 
 func TestWAFMiddleware_BlocksSQLiXSSPathTraversalAndScanner(t *testing.T) {
@@ -170,4 +176,97 @@ func TestWAFMiddleware_DDoSAlertNonLoopback(t *testing.T) {
 	if !waf.IsDDoSAlert() {
 		t.Fatalf("expected DDoS alert for non-loopback IP exceeding threshold")
 	}
+}
+
+func TestWAF_BruteForceCrackDetection(t *testing.T) {
+	waf := NewWAFEngine(nil)
+	geo := utils.NewGeoIPResolverWithLookup(func(ip string) (utils.GeoLocation, error) {
+		return utils.GeoLocation{
+			Country:     "Indonesia",
+			CountryCode: "ID",
+			Region:      "Jawa Barat",
+			City:        "Bandung",
+			ISP:         "PT Biznet Networks",
+		}, nil
+	})
+	// Pre-warm cache for deterministic synchronous GeoIP enrichment
+	_ = geo.Resolve("103.50.10.20")
+	waf.SetGeoResolver(geo)
+
+	attackerIP := "103.50.10.20"
+	for i := 0; i < 4; i++ {
+		waf.RecordFailedLogin(attackerIP, "mitra.target@anidartravel.com")
+	}
+	assert.Empty(t, waf.GetRecentEvents(), "fewer than 5 failed attempts should not log BRUTE_FORCE_CRACK")
+	assert.False(t, waf.IsBlocked(attackerIP))
+
+	// 5th failed attempt triggers BRUTE_FORCE_CRACK
+	waf.RecordFailedLogin(attackerIP, "mitra.target@anidartravel.com")
+	events := waf.GetRecentEvents()
+	assert.Len(t, events, 1)
+	assert.Equal(t, "BRUTE_FORCE_CRACK", events[0].ThreatType)
+	assert.Equal(t, "high", events[0].Severity)
+	assert.Equal(t, "mitra.target@anidartravel.com", events[0].Username)
+	assert.Equal(t, "suspect", events[0].Role)
+	assert.Equal(t, "Indonesia", events[0].Country)
+	assert.Equal(t, "ID", events[0].CountryCode)
+	assert.Equal(t, "Bandung", events[0].City)
+	assert.False(t, events[0].Blocked)
+
+	// 10th failed attempt auto-blocks the IP
+	for i := 0; i < 5; i++ {
+		waf.RecordFailedLogin(attackerIP, "mitra.target@anidartravel.com")
+	}
+	assert.True(t, waf.IsBlocked(attackerIP))
+}
+
+func TestWAF_JWTTamperAndPrivilegeEscalation(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+
+	waf := NewWAFEngine(nil)
+	secret := "test-secret-key-for-waf-jwt-and-rbac-testing"
+
+	router := gin.New()
+	router.Use(waf.Middleware())
+	adminGroup := router.Group("/api/v1/admin/it")
+	adminGroup.Use(JWTAuth(secret))
+	adminGroup.Use(RequireRoles(domain.RoleAdminIT, domain.RoleSuperAdmin))
+	adminGroup.GET("/telemetry", func(c *gin.Context) {
+		c.JSON(http.StatusOK, gin.H{"ok": true})
+	})
+
+	// 1. Tampered JWT triggers JWT_TAMPER
+	reqTamper := httptest.NewRequest(http.MethodGet, "/api/v1/admin/it/telemetry", nil)
+	reqTamper.RemoteAddr = "127.0.0.1:1234"
+	reqTamper.Header.Set("Authorization", "Bearer eyJhbGciOiJIUzI1NiJ9.tampered.invalidsig")
+	wTamper := httptest.NewRecorder()
+	router.ServeHTTP(wTamper, reqTamper)
+	assert.Equal(t, http.StatusUnauthorized, wTamper.Code)
+
+	// 2. Valid agent (Mitra) JWT hitting admin endpoint triggers PRIVILEGE_ESCALATION
+	agentUserID := uuid.New()
+	agentID := uuid.New()
+	tokens, err := utils.GenerateTokenPair(agentUserID, &agentID, domain.RoleAgent, false, secret, time.Hour, 24*time.Hour)
+	assert.NoError(t, err)
+
+	reqPriv := httptest.NewRequest(http.MethodGet, "/api/v1/admin/it/telemetry", nil)
+	reqPriv.RemoteAddr = "127.0.0.1:5678"
+	reqPriv.Header.Set("Authorization", "Bearer "+tokens.AccessToken)
+	wPriv := httptest.NewRecorder()
+	router.ServeHTTP(wPriv, reqPriv)
+	assert.Equal(t, http.StatusForbidden, wPriv.Code)
+
+	events := waf.GetRecentEvents()
+	assert.Len(t, events, 2)
+
+	assert.Equal(t, "JWT_TAMPER", events[0].ThreatType)
+	assert.Equal(t, "high", events[0].Severity)
+	assert.Equal(t, "Local Network", events[0].Country)
+
+	assert.Equal(t, "PRIVILEGE_ESCALATION", events[1].ThreatType)
+	assert.Equal(t, "high", events[1].Severity)
+	assert.NotNil(t, events[1].UserID)
+	assert.Equal(t, agentUserID, *events[1].UserID)
+	assert.Equal(t, domain.RoleAgent, events[1].Role)
+	assert.Equal(t, "/api/v1/admin/it/telemetry", events[1].Path)
 }

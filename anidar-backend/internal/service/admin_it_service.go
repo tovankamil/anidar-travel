@@ -16,7 +16,9 @@ import (
 
 	"anidar-backend/internal/domain"
 	"anidar-backend/internal/middleware"
+	"anidar-backend/pkg/utils"
 
+	"github.com/google/uuid"
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
 )
@@ -27,6 +29,8 @@ var (
 	ErrInvalidIPAddress = errors.New("format alamat IP tidak valid")
 	ErrRowNotFound      = errors.New("baris data tidak ditemukan")
 	ErrNoFieldsToUpdate = errors.New("tidak ada kolom yang valid untuk diperbarui")
+	ErrInvalidUserID    = errors.New("format user_id tidak valid")
+	ErrUserNotFound     = errors.New("pengguna tidak ditemukan")
 )
 
 type AdminITService interface {
@@ -44,10 +48,12 @@ type AdminITService interface {
 	GetMyMenus(ctx context.Context, role string) (*domain.RBACMyMenusResponse, error)
 	GetRBACMatrix(ctx context.Context) (*domain.RBACMatrixResponse, error)
 	UpdateRBACMatrix(ctx context.Context, permissions map[string]map[string]bool, updatedBy string) (*domain.RBACMatrixResponse, error)
+	SetUserActiveStatus(ctx context.Context, userID string, active bool) (*domain.User, error)
 }
 
 type adminITService struct {
 	db           *gorm.DB
+	geoResolver  *utils.GeoIPResolver
 	cpuMu        sync.Mutex
 	prevCPUTime  uint64
 	prevCPUIdle  uint64
@@ -59,6 +65,7 @@ type adminITService struct {
 func NewAdminITService(db *gorm.DB) AdminITService {
 	return &adminITService{
 		db:           db,
+		geoResolver:  utils.NewGeoIPResolver(),
 		rbacFallback: domain.DefaultRBACMatrix(),
 	}
 }
@@ -79,9 +86,24 @@ func (s *adminITService) GetTelemetry(ctx context.Context) (*domain.ServerTeleme
 	var topIPs []domain.IPTrafficStat
 	var ddosAlert bool
 
-	if middleware.DefaultWAF != nil {
-		rps, history, topIPs = middleware.DefaultWAF.GetTrafficSnapshot()
-		ddosAlert = middleware.DefaultWAF.IsDDoSAlert()
+	if waf := middleware.GetDefaultWAF(); waf != nil {
+		rps, history, topIPs = waf.GetTrafficSnapshot()
+		ddosAlert = waf.IsDDoSAlert()
+	}
+
+	geo := s.geoResolver
+	if waf := middleware.GetDefaultWAF(); waf != nil && waf.GeoResolver() != nil {
+		geo = waf.GeoResolver()
+	}
+	if geo != nil {
+		for i := range topIPs {
+			loc := geo.Resolve(topIPs[i].IPAddress)
+			topIPs[i].Country = loc.Country
+			topIPs[i].CountryCode = loc.CountryCode
+			topIPs[i].Region = loc.Region
+			topIPs[i].City = loc.City
+			topIPs[i].ISP = loc.ISP
+		}
 	}
 
 	var openConns, inUseConns, idleConns int
@@ -785,4 +807,30 @@ func (s *adminITService) UpdateRBACMatrix(ctx context.Context, permissions map[s
 		Menus:       domain.RBACMenuDefinitions,
 		Permissions: matrix,
 	}, nil
+}
+
+func (s *adminITService) SetUserActiveStatus(ctx context.Context, userID string, active bool) (*domain.User, error) {
+	uid, err := uuid.Parse(strings.TrimSpace(userID))
+	if err != nil {
+		return nil, ErrInvalidUserID
+	}
+
+	res := s.db.WithContext(ctx).Model(&domain.User{}).
+		Where("id = ?", uid).
+		Updates(map[string]interface{}{
+			"is_active":  active,
+			"updated_at": time.Now(),
+		})
+	if res.Error != nil {
+		return nil, res.Error
+	}
+	if res.RowsAffected == 0 {
+		return nil, ErrUserNotFound
+	}
+
+	var user domain.User
+	if err := s.db.WithContext(ctx).Where("id = ?", uid).First(&user).Error; err != nil {
+		return nil, err
+	}
+	return &user, nil
 }

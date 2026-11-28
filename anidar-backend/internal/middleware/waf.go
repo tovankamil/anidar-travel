@@ -3,6 +3,7 @@ package middleware
 import (
 	"bytes"
 	"context"
+	"fmt"
 	"io"
 	"net"
 	"net/http"
@@ -14,8 +15,11 @@ import (
 	"time"
 
 	"anidar-backend/internal/domain"
+	"anidar-backend/pkg/utils"
 
 	"github.com/gin-gonic/gin"
+	"github.com/golang-jwt/jwt/v5"
+	"github.com/google/uuid"
 	"gorm.io/gorm"
 )
 
@@ -23,6 +27,11 @@ const (
 	defaultDDoSThreshold10s = 120
 	trafficHistorySeconds   = 30
 	maxInspectBodyBytes     = 64 * 1024
+	maxRecentWafEvents      = 100
+	bruteForceWindow        = 60 * time.Second
+	bruteForceLogThreshold  = 5
+	bruteForceBlockThresh   = 10
+	ctxWAFEngine            = "wafEngine"
 )
 
 type trafficBucket struct {
@@ -32,9 +41,11 @@ type trafficBucket struct {
 }
 
 // WAFEngine provides thread-safe IP blocklist, DDoS flood detection,
-// payload inspection (SQLi/XSS/Path Traversal/Scanner), and traffic telemetry.
+// payload inspection (SQLi/XSS/Path Traversal/Scanner), brute-force detection,
+// GeoIP enrichment, and traffic telemetry.
 type WAFEngine struct {
 	db             *gorm.DB
+	geoResolver    *utils.GeoIPResolver
 	blockedMu      sync.RWMutex
 	blockedIPs     map[string]bool
 	statsMu        sync.Mutex
@@ -43,18 +54,59 @@ type WAFEngine struct {
 	trafficBuckets [trafficHistorySeconds]trafficBucket
 	ddosThreshold  int
 	ddosAlertUntil atomic.Int64
+	failedLoginMu  sync.Mutex
+	failedLogins   map[string][]int64
+	eventsMu       sync.RWMutex
+	recentEvents   []domain.WafEvent
 }
 
-// DefaultWAF holds the active WAFEngine initialized by WAFMiddleware.
-var DefaultWAF *WAFEngine
+var (
+	wafMu      sync.RWMutex
+	DefaultWAF *WAFEngine
+)
+
+// SetDefaultWAF sets the active package-level WAFEngine in a thread-safe manner.
+func SetDefaultWAF(w *WAFEngine) {
+	wafMu.Lock()
+	DefaultWAF = w
+	wafMu.Unlock()
+}
+
+// GetDefaultWAF returns the active package-level WAFEngine in a thread-safe manner.
+func GetDefaultWAF() *WAFEngine {
+	wafMu.RLock()
+	w := DefaultWAF
+	wafMu.RUnlock()
+	return w
+}
+
+// RecordSecurityEvent records a security event on the request's WAFEngine (or DefaultWAF).
+func RecordSecurityEvent(c *gin.Context, threatType, severity, snippet string, blocked bool) {
+	var w *WAFEngine
+	if c != nil {
+		if val, ok := c.Get(ctxWAFEngine); ok {
+			if engine, ok := val.(*WAFEngine); ok {
+				w = engine
+			}
+		}
+	}
+	if w == nil {
+		w = GetDefaultWAF()
+	}
+	if w != nil {
+		w.RecordSecurityEvent(c, threatType, severity, snippet, blocked)
+	}
+}
 
 // NewWAFEngine creates a new WAFEngine and loads blocked IPs from DB if provided.
 func NewWAFEngine(db *gorm.DB) *WAFEngine {
 	w := &WAFEngine{
 		db:            db,
+		geoResolver:   utils.NewGeoIPResolver(),
 		blockedIPs:    make(map[string]bool),
 		ipTimestamps:  make(map[string][]int64),
 		lastDDoSLog:   make(map[string]time.Time),
+		failedLogins:  make(map[string][]int64),
 		ddosThreshold: defaultDDoSThreshold10s,
 	}
 	w.loadBlockedIPs()
@@ -63,8 +115,30 @@ func NewWAFEngine(db *gorm.DB) *WAFEngine {
 
 // WAFMiddleware initializes DefaultWAF and returns the Gin WAF middleware handler.
 func WAFMiddleware(db *gorm.DB) gin.HandlerFunc {
-	DefaultWAF = NewWAFEngine(db)
-	return DefaultWAF.Middleware()
+	w := NewWAFEngine(db)
+	SetDefaultWAF(w)
+	return w.Middleware()
+}
+
+// SetGeoResolver overrides the GeoIPResolver (useful for deterministic unit tests).
+func (w *WAFEngine) SetGeoResolver(r *utils.GeoIPResolver) {
+	if r != nil {
+		w.geoResolver = r
+	}
+}
+
+// GeoResolver returns the WAFEngine's GeoIPResolver.
+func (w *WAFEngine) GeoResolver() *utils.GeoIPResolver {
+	return w.geoResolver
+}
+
+// GetRecentEvents returns a snapshot of recent in-memory WAF events (newest last).
+func (w *WAFEngine) GetRecentEvents() []domain.WafEvent {
+	w.eventsMu.RLock()
+	defer w.eventsMu.RUnlock()
+	out := make([]domain.WafEvent, len(w.recentEvents))
+	copy(out, w.recentEvents)
+	return out
 }
 
 func (w *WAFEngine) loadBlockedIPs() {
@@ -128,6 +202,8 @@ func (w *WAFEngine) IsDDoSAlert() bool {
 // Middleware returns the Gin middleware function for WAF, DDoS, and blocklist enforcement.
 func (w *WAFEngine) Middleware() gin.HandlerFunc {
 	return func(c *gin.Context) {
+		c.Set(ctxWAFEngine, w)
+
 		ip := c.ClientIP()
 		now := time.Now()
 
@@ -148,7 +224,7 @@ func (w *WAFEngine) Middleware() gin.HandlerFunc {
 		if !isLoopbackIP(ip) && req10s > threshold {
 			w.ddosAlertUntil.Store(now.Add(15 * time.Second).Unix())
 			if w.shouldLogDDoS(ip, now) {
-				w.persistWafEvent(domain.WafEvent{
+				w.persistWafEvent(c, domain.WafEvent{
 					IPAddress:      ip,
 					ThreatType:     "DDOS_FLOOD",
 					Severity:       "critical",
@@ -177,7 +253,7 @@ func (w *WAFEngine) Middleware() gin.HandlerFunc {
 			bodyText,
 		); threatType != "" {
 			w.recordBlocked(now)
-			w.persistWafEvent(domain.WafEvent{
+			w.persistWafEvent(c, domain.WafEvent{
 				IPAddress:      ip,
 				ThreatType:     threatType,
 				Severity:       severity,
@@ -196,6 +272,90 @@ func (w *WAFEngine) Middleware() gin.HandlerFunc {
 
 		c.Next()
 	}
+}
+
+// RecordSecurityEvent logs a security threat event (e.g. JWT_TAMPER, PRIVILEGE_ESCALATION)
+// with user identity, request path, and GeoIP enrichment.
+func (w *WAFEngine) RecordSecurityEvent(c *gin.Context, threatType, severity, snippet string, blocked bool) {
+	ip := ""
+	method := ""
+	path := ""
+	if c != nil {
+		ip = c.ClientIP()
+		if c.Request != nil {
+			method = c.Request.Method
+			path = c.Request.URL.Path
+		}
+	}
+	if blocked {
+		w.recordBlocked(time.Now())
+	}
+	w.persistWafEvent(c, domain.WafEvent{
+		IPAddress:      ip,
+		ThreatType:     threatType,
+		Severity:       severity,
+		Method:         method,
+		Path:           path,
+		PayloadSnippet: truncateString(snippet, 500),
+		Blocked:        blocked,
+	})
+}
+
+// RecordFailedLogin tracks failed login attempts per IP in a 60s sliding window.
+// At >= 5 attempts it logs a BRUTE_FORCE_CRACK WafEvent; at >= 10 attempts it blocks the IP.
+func (w *WAFEngine) RecordFailedLogin(ip, identifier string, countryHeader ...string) {
+	ip = strings.TrimSpace(ip)
+	if ip == "" {
+		ip = "unknown"
+	}
+	now := time.Now()
+	nowNano := now.UnixNano()
+	cutoff := now.Add(-bruteForceWindow).UnixNano()
+
+	w.failedLoginMu.Lock()
+	attempts := w.failedLogins[ip]
+	pruned := attempts[:0]
+	for _, ts := range attempts {
+		if ts >= cutoff {
+			pruned = append(pruned, ts)
+		}
+	}
+	pruned = append(pruned, nowNano)
+	w.failedLogins[ip] = pruned
+	count := len(pruned)
+	w.failedLoginMu.Unlock()
+
+	if count < bruteForceLogThreshold {
+		return
+	}
+
+	blocked := false
+	if count >= bruteForceBlockThresh {
+		w.BlockIP(ip)
+		blocked = true
+	}
+
+	evt := domain.WafEvent{
+		IPAddress:      ip,
+		ThreatType:     "BRUTE_FORCE_CRACK",
+		Severity:       "high",
+		Method:         http.MethodPost,
+		Path:           "/api/v1/auth/login",
+		Username:       truncateString(strings.TrimSpace(identifier), 150),
+		Role:           "suspect",
+		PayloadSnippet: truncateString(fmt.Sprintf("Brute-force login detected (%d failed attempts/60s) for %s", count, strings.TrimSpace(identifier)), 500),
+		Blocked:        blocked,
+	}
+
+	if len(countryHeader) > 0 {
+		cc := strings.TrimSpace(countryHeader[0])
+		if cc != "" && !strings.EqualFold(cc, "XX") {
+			evt.CountryCode = strings.ToUpper(cc)
+			evt.Country = cc
+		}
+	}
+
+	w.persistWafEvent(nil, evt)
 }
 
 func (w *WAFEngine) recordRequest(ip string, now time.Time) (int, int) {
@@ -346,15 +506,150 @@ func (w *WAFEngine) peekAndRestoreBody(c *gin.Context) string {
 	return string(bodyBytes)
 }
 
-func (w *WAFEngine) persistWafEvent(evt domain.WafEvent) {
+func (w *WAFEngine) persistWafEvent(c *gin.Context, evt domain.WafEvent) {
+	if evt.CreatedAt.IsZero() {
+		evt.CreatedAt = time.Now()
+	}
+
+	// Extract user identity from Gin context or unverified JWT Bearer header peek
+	if c != nil {
+		if evt.UserID == nil {
+			if uidVal, exists := c.Get(CtxUserID); exists {
+				if uid, ok := uidVal.(uuid.UUID); ok {
+					evt.UserID = &uid
+				}
+			}
+		}
+		if evt.Role == "" {
+			if roleVal, exists := c.Get(CtxRole); exists {
+				if r, ok := roleVal.(string); ok {
+					evt.Role = r
+				}
+			}
+		}
+		if evt.UserID == nil || evt.Role == "" {
+			if uid, role := peekJWTIdentity(c); uid != nil || role != "" {
+				if evt.UserID == nil && uid != nil {
+					evt.UserID = uid
+				}
+				if evt.Role == "" && role != "" {
+					evt.Role = role
+				}
+			}
+		}
+
+		// Extract Cloudflare headers synchronously if present
+		if cfLoc, ok := utils.ExtractGeoFromHeaders(c); ok {
+			if evt.Country == "" {
+				evt.Country = cfLoc.Country
+			}
+			if evt.CountryCode == "" {
+				evt.CountryCode = cfLoc.CountryCode
+			}
+			if evt.Region == "" {
+				evt.Region = cfLoc.Region
+			}
+			if evt.City == "" {
+				evt.City = cfLoc.City
+			}
+		}
+	}
+
+	// Fast synchronous GeoIP check if local/private/cached
+	if w.geoResolver != nil && evt.IPAddress != "" {
+		if loc, ok := w.geoResolver.ResolveCached(evt.IPAddress); ok {
+			mergeGeoIntoEvent(&evt, loc)
+		}
+	}
+
+	// Store in in-memory ring buffer for telemetry/testing
+	w.eventsMu.Lock()
+	w.recentEvents = append(w.recentEvents, evt)
+	if len(w.recentEvents) > maxRecentWafEvents {
+		w.recentEvents = w.recentEvents[len(w.recentEvents)-maxRecentWafEvents:]
+	}
+	w.eventsMu.Unlock()
+
 	if w.db == nil {
 		return
 	}
+
 	go func(e domain.WafEvent) {
+		// Resolve uncached public GeoIP asynchronously without blocking the request
+		if w.geoResolver != nil && e.IPAddress != "" && (e.Country == "" || e.ISP == "") {
+			loc := w.geoResolver.Resolve(e.IPAddress)
+			mergeGeoIntoEvent(&e, loc)
+		}
+
 		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
 		defer cancel()
+
+		// Resolve username from users table if userID is known and username is empty
+		if e.UserID != nil && e.Username == "" {
+			var u struct {
+				Name  string
+				Email string
+			}
+			if err := w.db.WithContext(ctx).Table("users").Select("name, email").Where("id = ?", *e.UserID).Take(&u).Error; err == nil {
+				if u.Name != "" && u.Email != "" {
+					e.Username = truncateString(u.Name+" ("+u.Email+")", 150)
+				} else if u.Email != "" {
+					e.Username = truncateString(u.Email, 150)
+				} else if u.Name != "" {
+					e.Username = truncateString(u.Name, 150)
+				}
+			}
+		}
+
 		_ = w.db.WithContext(ctx).Create(&e).Error
 	}(evt)
+}
+
+func mergeGeoIntoEvent(e *domain.WafEvent, loc utils.GeoLocation) {
+	if (e.Country == "" || e.Country == e.CountryCode) && loc.Country != "" {
+		e.Country = truncateString(loc.Country, 100)
+	}
+	if e.CountryCode == "" && loc.CountryCode != "" {
+		e.CountryCode = truncateString(loc.CountryCode, 16)
+	}
+	if e.Region == "" && loc.Region != "" {
+		e.Region = truncateString(loc.Region, 100)
+	}
+	if e.City == "" && loc.City != "" {
+		e.City = truncateString(loc.City, 100)
+	}
+	if e.ISP == "" && loc.ISP != "" {
+		e.ISP = truncateString(loc.ISP, 150)
+	}
+}
+
+func peekJWTIdentity(c *gin.Context) (*uuid.UUID, string) {
+	if c == nil || c.Request == nil {
+		return nil, ""
+	}
+	authHeader := c.GetHeader("Authorization")
+	if authHeader == "" {
+		return nil, ""
+	}
+	parts := strings.SplitN(authHeader, " ", 2)
+	if len(parts) != 2 || !strings.EqualFold(parts[0], "Bearer") {
+		return nil, ""
+	}
+	tokenStr := strings.TrimSpace(parts[1])
+	if tokenStr == "" {
+		return nil, ""
+	}
+	var claims domain.TokenClaims
+	_, _, err := jwt.NewParser().ParseUnverified(tokenStr, &claims)
+	if err != nil {
+		return nil, ""
+	}
+	var uidPtr *uuid.UUID
+	if claims.UserID != uuid.Nil {
+		uid := claims.UserID
+		uidPtr = &uid
+	}
+	return uidPtr, claims.Role
 }
 
 func isLoopbackIP(ipStr string) bool {

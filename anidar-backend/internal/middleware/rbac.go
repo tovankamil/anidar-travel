@@ -49,6 +49,7 @@ func requireRoles(allowSuperAdminBypass bool, allowedRoles ...string) gin.Handle
 
 		if !roleAllowed {
 			msg := fmt.Sprintf("Akses ditolak: peran '%s' tidak memiliki wewenang untuk endpoint ini", userRole)
+			RecordSecurityEvent(c, "PRIVILEGE_ESCALATION", "high", msg, true)
 			utils.JSONForbidden(c, msg)
 			return
 		}

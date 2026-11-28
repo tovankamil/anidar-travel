@@ -71,10 +71,16 @@ func (h *AuthHandler) Login(c *gin.Context) {
 	res, err := h.authService.Login(c.Request.Context(), &req)
 	if err != nil {
 		if errors.Is(err, service.ErrInvalidCredentials) {
+			if waf := middleware.GetDefaultWAF(); waf != nil {
+				waf.RecordFailedLogin(c.ClientIP(), req.Identifier, c.GetHeader("CF-IPCountry"))
+			}
 			utils.JSONError(c, http.StatusUnauthorized, err.Error(), nil)
 			return
 		}
 		if errors.Is(err, service.ErrAccountInactive) {
+			if waf := middleware.GetDefaultWAF(); waf != nil {
+				waf.RecordFailedLogin(c.ClientIP(), req.Identifier, c.GetHeader("CF-IPCountry"))
+			}
 			utils.JSONForbidden(c, err.Error())
 			return
 		}

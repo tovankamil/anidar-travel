@@ -538,6 +538,10 @@ export interface TopIPItem {
   rps?: number;
   status?: 'normal' | 'warning' | 'blocked' | string;
   country?: string;
+  country_code?: string;
+  region?: string;
+  city?: string;
+  isp?: string;
   last_seen?: string;
 }
 
@@ -579,8 +583,27 @@ export interface ServerTelemetry {
 export interface WafEvent {
   id: string;
   ip_address: string;
-  threat_type?: 'SQLi' | 'XSS' | 'PATH_TRAVERSAL' | 'DDOS_FLOOD' | string;
-  attack_type?: 'SQLi' | 'XSS' | 'PATH_TRAVERSAL' | 'DDOS_FLOOD' | string;
+  user_id?: string | null;
+  username?: string;
+  role?: string;
+  country?: string;
+  country_code?: string;
+  region?: string;
+  city?: string;
+  isp?: string;
+  threat_type?:
+    | 'BRUTE_FORCE_CRACK'
+    | 'PRIVILEGE_ESCALATION'
+    | 'JWT_TAMPER'
+    | 'SQL_INJECTION'
+    | 'XSS_INJECTION'
+    | 'PATH_TRAVERSAL'
+    | 'DDOS_FLOOD'
+    | 'SCANNER_PROBE'
+    | 'SQLi'
+    | 'XSS'
+    | string;
+  attack_type?: string;
   severity: 'critical' | 'high' | 'medium' | 'low' | string;
   method?: string;
   path: string;
