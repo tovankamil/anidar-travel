@@ -6,6 +6,8 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"path/filepath"
+	"strings"
 	"syscall"
 	"time"
 
@@ -310,6 +312,30 @@ func main() {
 		}
 	}
 
+	// Serve React SPA static build directly from Go (no Node.js runtime needed)
+	if distDir := resolveFrontendDistDir(); distDir != "" {
+		log.Printf("[SPA] Serving React frontend from: %s", distDir)
+		indexFile := filepath.Join(distDir, "index.html")
+		router.NoRoute(func(c *gin.Context) {
+			reqPath := c.Request.URL.Path
+			if strings.HasPrefix(reqPath, "/api/") {
+				c.JSON(http.StatusNotFound, gin.H{"success": false, "message": "Endpoint tidak ditemukan"})
+				return
+			}
+			relPath := strings.TrimPrefix(filepath.Clean("/"+reqPath), string(filepath.Separator))
+			if relPath != "" && relPath != "." {
+				candidate := filepath.Join(distDir, relPath)
+				if info, err := os.Stat(candidate); err == nil && !info.IsDir() {
+					c.File(candidate)
+					return
+				}
+			}
+			c.File(indexFile)
+		})
+	} else {
+		log.Println("[SPA] Frontend dist directory not found; serving API-only mode")
+	}
+
 	// 9. Start HTTP Server with Graceful Shutdown
 	srv := &http.Server{
 		Addr:    ":" + cfg.Server.Port,
@@ -336,4 +362,27 @@ func main() {
 	}
 
 	log.Println("[SERVER] Server exited successfully.")
+}
+
+func resolveFrontendDistDir() string {
+	candidates := []string{
+		os.Getenv("FRONTEND_DIST_DIR"),
+		"./frontend",
+		"../frontend",
+		"../anidar-frontend/dist",
+		"./anidar-frontend/dist",
+	}
+	for _, dir := range candidates {
+		if strings.TrimSpace(dir) == "" {
+			continue
+		}
+		if info, err := os.Stat(filepath.Join(dir, "index.html")); err == nil && !info.IsDir() {
+			abs, absErr := filepath.Abs(dir)
+			if absErr == nil {
+				return abs
+			}
+			return dir
+		}
+	}
+	return ""
 }
