@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Sparkles, Lock, User, ArrowRight, AlertCircle, Globe, FileCode2, Activity } from 'lucide-react';
+import { Sparkles, Lock, User, ArrowRight, AlertCircle, Globe } from 'lucide-react';
 import { useAuthStore } from '../../store/authStore';
 import { useLangStore } from '../../store/langStore';
 
@@ -184,28 +184,6 @@ export const LoginPage: React.FC = () => {
               {isEn ? 'Register Partnership' : 'Daftar Kemitraan'}
             </Link>
           </p>
-
-          <div className="mt-5 flex flex-wrap items-center justify-center gap-3 border-t border-[#E4DEC9] pt-4 text-[11px] font-semibold text-[#6F685A]">
-            <a
-              href="/docs"
-              target="_blank"
-              rel="noreferrer"
-              className="inline-flex items-center gap-1 hover:text-[#2A261E]"
-            >
-              <FileCode2 className="h-3.5 w-3.5 text-[#5A3A99]" />
-              <span>OpenAPI / Swagger</span>
-            </a>
-            <span>•</span>
-            <a
-              href="/metrics"
-              target="_blank"
-              rel="noreferrer"
-              className="inline-flex items-center gap-1 hover:text-[#2A261E]"
-            >
-              <Activity className="h-3.5 w-3.5 text-[#0F6B46]" />
-              <span>Prometheus Metrics</span>
-            </a>
-          </div>
         </div>
       </div>
     </div>
