@@ -120,7 +120,7 @@ func main() {
 	router.Use(middleware.ActivityLogMiddleware(dbInstance.DB))
 
 	// 7. Base Diagnostic, Metrics & OpenAPI Docs Routes
-	router.GET("/metrics", middleware.MetricsHandler(dbInstance.DB))
+	router.GET("/metrics", middleware.MetricsAccessGuard(cfg.JWT.Secret), middleware.MetricsHandler(dbInstance.DB))
 	router.GET("/openapi.json", httpDelivery.ServeOpenAPISpec)
 	router.GET("/docs", httpDelivery.ServeSwaggerUI)
 	router.GET("/health", func(c *gin.Context) {

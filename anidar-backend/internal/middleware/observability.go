@@ -5,8 +5,11 @@ import (
 	"log/slog"
 	"net/http"
 	"os"
+	"strings"
 	"sync/atomic"
 	"time"
+
+	"anidar-backend/pkg/utils"
 
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
@@ -60,13 +63,37 @@ func RequestIDAndStructuredLog() gin.HandlerFunc {
 	}
 }
 
-// SecurityHeaders adds baseline HTTP security headers to all responses.
+// SecurityHeaders adds baseline HTTP security headers including CSP to all responses.
 func SecurityHeaders() gin.HandlerFunc {
+	const cspPolicy = "default-src 'self'; script-src 'self' 'unsafe-inline' https://unpkg.com; style-src 'self' 'unsafe-inline' https://unpkg.com https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https:; media-src 'self' blob: data:; connect-src 'self' https:; frame-ancestors 'none'; object-src 'none'; base-uri 'self'"
 	return func(c *gin.Context) {
 		c.Writer.Header().Set("X-Content-Type-Options", "nosniff")
 		c.Writer.Header().Set("X-Frame-Options", "DENY")
 		c.Writer.Header().Set("Referrer-Policy", "strict-origin-when-cross-origin")
+		c.Writer.Header().Set("Content-Security-Policy", cspPolicy)
 		c.Next()
+	}
+}
+
+// MetricsAccessGuard restricts /metrics to loopback scrapers (127.0.0.1 / ::1) or admin_it/super_admin JWTs.
+func MetricsAccessGuard(jwtSecret string) gin.HandlerFunc {
+	return func(c *gin.Context) {
+		ip := c.ClientIP()
+		if ip == "127.0.0.1" || ip == "::1" {
+			c.Next()
+			return
+		}
+		authHeader := c.GetHeader("Authorization")
+		if strings.HasPrefix(authHeader, "Bearer ") {
+			tokenStr := strings.TrimSpace(strings.TrimPrefix(authHeader, "Bearer "))
+			if claims, err := utils.ValidateToken(tokenStr, jwtSecret); err == nil {
+				if claims.Role == "admin_it" || claims.Role == "super_admin" {
+					c.Next()
+					return
+				}
+			}
+		}
+		utils.JSONForbidden(c, "Akses ditolak: /metrics hanya untuk scraper lokal atau admin_it/super_admin")
 	}
 }
 

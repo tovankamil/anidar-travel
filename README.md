@@ -121,9 +121,9 @@ Anidar Travel uses a cohesive **Anidar Warm Cream** design system tailored for r
 ├── .github/workflows/
 │   └── deploy.yml                  # CI (Go + Vitest) & automated VPS deployment
 ├── anidar-backend/
-│   ├── cmd/api/                    # Main server & 11 Go integration/security test files
+│   ├── cmd/api/                    # Main server & 13 Go integration/security test files
 │   ├── db/
-│   │   ├── migrations/             # SQL up/down migrations (000001 - 000004)
+│   │   ├── migrations/             # SQL up/down migrations (000001 - 000006)
 │   │   └── seeds/                  # Initial & 5-level hierarchy seed scripts
 │   ├── internal/
 │   │   ├── config/                 # Environment configuration loader
@@ -138,7 +138,7 @@ Anidar Travel uses a cohesive **Anidar Warm Cream** design system tailored for r
 │   └── .env.example                # Environment variable template
 ├── anidar-frontend/
 │   ├── src/
-│   │   ├── __tests__/              # 7 Vitest component & integration test suites
+│   │   ├── __tests__/              # 10 Vitest component & integration test suites
 │   │   ├── components/             # Shared UI, badges, route guards, motion components
 │   │   ├── data/                   # Offline Manasik prayer dataset
 │   │   ├── layouts/                # Responsive warm cream layout & navigation
@@ -225,7 +225,8 @@ npm run build
 
 - **Production Observability & API Standards**:
   - **OpenAPI 3.0.3 / Swagger UI** at `/docs` and `/openapi.json`.
-  - **Prometheus Metrics** at `/metrics` (`anidar_http_requests_total`, `anidar_http_errors_total`, `anidar_db_open_connections`, `anidar_uptime_seconds`).
+  - **Prometheus Metrics** at `/metrics` (`anidar_http_requests_total`, `anidar_http_errors_total`, `anidar_db_open_connections`, `anidar_uptime_seconds`), restricted to loopback (`127.0.0.1`) or `admin_it` / `super_admin` JWT.
+  - **Content-Security-Policy (CSP)** and baseline HTTP security headers (`X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy`).
   - **Structured JSON Logging** via `log/slog` with `X-Request-ID` correlation, HTTP security headers, and per-IP rate limiting on `/auth/login` and `/auth/register`.
 - **Bilingual UI (`EN` / `ID`)**: Instant language toggle on the portal and top navigation bar.
 
