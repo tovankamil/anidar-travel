@@ -1,5 +1,9 @@
 # Anidar Travel Smart Ecosystem
 
+[![CI & Deploy Anidar Travel](https://github.com/tovankamil/anidar-travel/actions/workflows/deploy.yml/badge.svg)](https://github.com/tovankamil/anidar-travel/actions/workflows/deploy.yml)
+
+**Live Demo**: [https://anidar.tofan.my.id](https://anidar.tofan.my.id) • **OpenAPI / Swagger UI**: [https://anidar.tofan.my.id/docs](https://anidar.tofan.my.id/docs) • **Prometheus Metrics**: [https://anidar.tofan.my.id/metrics](https://anidar.tofan.my.id/metrics)
+
 A Shariah-compliant Umroh Travel & Agency FinTech Ecosystem built with **Go (Gin + GORM + PostgreSQL)** and **React 19 (TypeScript + Vite + Tailwind CSS + Framer Motion)**, engineered to run as a **single Go binary serving both the REST API and the React SPA** without requiring Node.js at runtime.
 
 ---
@@ -157,9 +161,23 @@ npx vitest run --maxWorkers=2
 npm run build
 ```
 
+- **Production Observability & API Standards**:
+  - **OpenAPI 3.0.3 / Swagger UI** at `/docs` and `/openapi.json`.
+  - **Prometheus Metrics** at `/metrics` (`anidar_http_requests_total`, `anidar_http_errors_total`, `anidar_db_open_connections`, `anidar_uptime_seconds`).
+  - **Structured JSON Logging** via `log/slog` with `X-Request-ID` correlation, HTTP security headers, and per-IP rate limiting on `/auth/login` and `/auth/register`.
+- **Bilingual UI (`EN` / `ID`)**: Instant language toggle on the portal and top navigation bar.
+
 ---
 
 ## Local Development Setup
+
+### Option A: One-Command Full-Stack Docker
+```bash
+docker compose -f docker-compose.full.yml up --build
+```
+Access the application at `http://localhost:8080`, Swagger UI at `http://localhost:8080/docs`, and Prometheus metrics at `http://localhost:8080/metrics`.
+
+### Option B: Manual Local Setup
 
 1. **Start PostgreSQL** (via Docker Compose or local PostgreSQL 16):
    ```bash

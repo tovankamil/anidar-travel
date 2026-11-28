@@ -1,13 +1,17 @@
 import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Sparkles, Lock, User, ArrowRight, AlertCircle } from 'lucide-react';
+import { Sparkles, Lock, User, ArrowRight, AlertCircle, Globe, FileCode2, Activity } from 'lucide-react';
 import { useAuthStore } from '../../store/authStore';
+import { useLangStore } from '../../store/langStore';
 
 export const LoginPage: React.FC = () => {
   const navigate = useNavigate();
   const { login, isLoading, error, clearError } = useAuthStore();
+  const { locale, toggleLocale } = useLangStore();
   const [identifier, setIdentifier] = useState('');
   const [password, setPassword] = useState('');
+
+  const isEn = locale === 'en';
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -24,6 +28,17 @@ export const LoginPage: React.FC = () => {
   return (
     <div className="flex min-h-screen items-center justify-center bg-[#EFECE3] px-4 py-10">
       <div className="w-full max-w-md">
+        <div className="mb-4 flex justify-end">
+          <button
+            type="button"
+            onClick={toggleLocale}
+            className="inline-flex items-center gap-1.5 rounded-full border border-[#E4DEC9] bg-[#FBF9F4] px-3 py-1 text-xs font-bold text-[#2A261E] shadow-xs hover:bg-[#EAE4D6]"
+          >
+            <Globe className="h-3.5 w-3.5 text-[#8A6100]" />
+            <span>{isEn ? 'EN • English' : 'ID • Bahasa Indonesia'}</span>
+          </button>
+        </div>
+
         <div className="mb-6 text-center">
           <div className="mx-auto mb-3 flex h-14 w-14 items-center justify-center rounded-2xl bg-[#2A261E] text-[#FDE896] shadow-md">
             <Sparkles className="h-7 w-7" />
@@ -32,14 +47,20 @@ export const LoginPage: React.FC = () => {
             Anidar Travel
           </h1>
           <p className="mt-1 text-sm text-[#6F685A]">
-            Ekosistem Pintar Keagenan Umroh Syariah
+            {isEn
+              ? 'Smart Shariah Umroh & Agency FinTech Ecosystem'
+              : 'Ekosistem Pintar Keagenan Umroh Syariah'}
           </p>
         </div>
 
         <div className="veylix-card p-6 sm:p-8">
-          <h2 className="text-lg font-bold text-[#2A261E]">Masuk ke Portal</h2>
+          <h2 className="text-lg font-bold text-[#2A261E]">
+            {isEn ? 'Sign In to Portal' : 'Masuk ke Portal'}
+          </h2>
           <p className="mt-1 text-xs text-[#6F685A]">
-            Gunakan email atau nomor WhatsApp terdaftar Anda.
+            {isEn
+              ? 'Use your registered email or WhatsApp number.'
+              : 'Gunakan email atau nomor WhatsApp terdaftar Anda.'}
           </p>
 
           {error && (
@@ -51,34 +72,44 @@ export const LoginPage: React.FC = () => {
 
           <form onSubmit={handleSubmit} className="mt-5 space-y-4">
             <div>
-              <label className="mb-1.5 block text-xs font-semibold text-[#2A261E]">
-                Email atau Nomor HP
+              <label
+                htmlFor="login-identifier"
+                className="mb-1.5 block text-xs font-semibold text-[#2A261E]"
+              >
+                {isEn ? 'Email or Phone Number' : 'Email atau Nomor HP'}
               </label>
               <div className="relative">
                 <User className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#6F685A]" />
                 <input
+                  id="login-identifier"
+                  name="identifier"
                   type="text"
                   required
                   value={identifier}
                   onChange={(e) => setIdentifier(e.target.value)}
-                  placeholder="mitra@anidartravel.id / 0812..."
+                  placeholder="partner@anidartravel.id / 0812..."
                   className="veylix-input w-full py-2.5 pl-10 pr-4 text-sm"
                 />
               </div>
             </div>
 
             <div>
-              <label className="mb-1.5 block text-xs font-semibold text-[#2A261E]">
-                Kata Sandi
+              <label
+                htmlFor="login-password"
+                className="mb-1.5 block text-xs font-semibold text-[#2A261E]"
+              >
+                {isEn ? 'Password' : 'Kata Sandi'}
               </label>
               <div className="relative">
                 <Lock className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#6F685A]" />
                 <input
+                  id="login-password"
+                  name="password"
                   type="password"
                   required
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
-                  placeholder="Minimal 8 karakter"
+                  placeholder={isEn ? 'Minimum 8 characters' : 'Minimal 8 karakter'}
                   className="veylix-input w-full py-2.5 pl-10 pr-4 text-sm"
                 />
               </div>
@@ -89,20 +120,50 @@ export const LoginPage: React.FC = () => {
               disabled={isLoading}
               className="flex w-full items-center justify-center gap-2 rounded-2xl bg-[#2A261E] px-5 py-3 text-sm font-bold text-[#FDE896] shadow-sm transition-transform hover:scale-[1.01] disabled:opacity-60"
             >
-              <span>{isLoading ? 'Memproses...' : 'Masuk Sekarang'}</span>
+              <span>
+                {isLoading
+                  ? isEn
+                    ? 'Signing in...'
+                    : 'Memproses...'
+                  : isEn
+                    ? 'Sign In Now'
+                    : 'Masuk Sekarang'}
+              </span>
               <ArrowRight className="h-4 w-4" />
             </button>
           </form>
 
           <p className="mt-6 text-center text-xs text-[#6F685A]">
-            Belum menjadi mitra atau jamaah?{' '}
+            {isEn ? 'Not a partner or jamaah yet?' : 'Belum menjadi mitra atau jamaah?'}{' '}
             <Link
               to="/register"
               className="font-bold text-[#8A6100] underline decoration-[#D9A404]/50 underline-offset-4"
             >
-              Daftar Kemitraan
+              {isEn ? 'Register Partnership' : 'Daftar Kemitraan'}
             </Link>
           </p>
+
+          <div className="mt-5 flex flex-wrap items-center justify-center gap-3 border-t border-[#E4DEC9] pt-4 text-[11px] font-semibold text-[#6F685A]">
+            <a
+              href="/docs"
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex items-center gap-1 hover:text-[#2A261E]"
+            >
+              <FileCode2 className="h-3.5 w-3.5 text-[#5A3A99]" />
+              <span>OpenAPI / Swagger</span>
+            </a>
+            <span>•</span>
+            <a
+              href="/metrics"
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex items-center gap-1 hover:text-[#2A261E]"
+            >
+              <Activity className="h-3.5 w-3.5 text-[#0F6B46]" />
+              <span>Prometheus Metrics</span>
+            </a>
+          </div>
         </div>
       </div>
     </div>

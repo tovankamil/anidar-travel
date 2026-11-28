@@ -20,8 +20,10 @@ import {
   ShoppingBag,
   Truck,
   Plane,
+  Globe,
 } from 'lucide-react';
 import { useAuthStore } from '../store/authStore';
+import { useLangStore } from '../store/langStore';
 import { KabahBadge, RankBadge } from '../components/VeylixBadges';
 import { formatIDR, ROLE_LABELS } from '../lib/format';
 import type { UserRole } from '../types/api';
@@ -118,6 +120,7 @@ const NAV_ITEMS: NavItem[] = [
 
 export const VeylixLayout: React.FC = () => {
   const { user, agent, logout } = useAuthStore();
+  const { locale, toggleLocale } = useLangStore();
   const navigate = useNavigate();
   const location = useLocation();
   const [drawerOpen, setDrawerOpen] = useState(false);
@@ -248,6 +251,16 @@ export const VeylixLayout: React.FC = () => {
                   <span>Zero-Deficit Engine Active</span>
                 </div>
               )}
+
+              <button
+                type="button"
+                onClick={toggleLocale}
+                title="Switch Language (ID / EN)"
+                className="inline-flex items-center gap-1 rounded-full border border-[#E4DEC9] bg-white px-2.5 py-1 text-[11px] font-bold text-[#2A261E] hover:bg-[#EAE4D6]"
+              >
+                <Globe className="h-3 w-3 text-[#8A6100]" />
+                <span>{locale.toUpperCase()}</span>
+              </button>
 
               <div className="flex items-center gap-2 rounded-full border border-[#E4DEC9] bg-[#EAE4D6]/70 py-1 pl-1.5 pr-3">
                 <div className="flex h-7 w-7 items-center justify-center rounded-full bg-[#FDE896] text-xs font-extrabold text-[#2A261E]">

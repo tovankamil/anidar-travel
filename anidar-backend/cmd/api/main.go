@@ -110,11 +110,15 @@ func main() {
 	}
 
 	router := gin.New()
-	router.Use(gin.Logger())
+	router.Use(middleware.RequestIDAndStructuredLog())
+	router.Use(middleware.SecurityHeaders())
 	router.Use(middleware.Recovery())
 	router.Use(middleware.CORS())
 
-	// 7. Base Diagnostic Routes
+	// 7. Base Diagnostic, Metrics & OpenAPI Docs Routes
+	router.GET("/metrics", middleware.MetricsHandler(dbInstance.DB))
+	router.GET("/openapi.json", httpDelivery.ServeOpenAPISpec)
+	router.GET("/docs", httpDelivery.ServeSwaggerUI)
 	router.GET("/health", func(c *gin.Context) {
 		dbStatus := "down"
 		if dbInstance != nil {
@@ -179,11 +183,12 @@ func main() {
 		// Public Disbursement Gateway Webhook Callback (Protected with HMAC-SHA512)
 		apiV1.POST("/disbursements/webhook", disbursementHandler.HandleWebhook)
 
-		// Public Auth Endpoints
+		// Public Auth Endpoints (Protected with Per-IP Rate Limiter)
+		authRateLimiter := middleware.RateLimiter(20, time.Minute)
 		authGroup := apiV1.Group("/auth")
 		{
-			authGroup.POST("/register", authHandler.Register)
-			authGroup.POST("/login", authHandler.Login)
+			authGroup.POST("/register", authRateLimiter, authHandler.Register)
+			authGroup.POST("/login", authRateLimiter, authHandler.Login)
 			authGroup.POST("/refresh", authHandler.RefreshToken)
 		}
 
