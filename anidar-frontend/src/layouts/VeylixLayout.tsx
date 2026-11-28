@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
@@ -21,6 +21,8 @@ import {
   Truck,
   Plane,
   Globe,
+  UserCog,
+  Download,
 } from 'lucide-react';
 import { useAuthStore } from '../store/authStore';
 import { useLangStore } from '../store/langStore';
@@ -82,6 +84,12 @@ const NAV_ITEMS: NavItem[] = [
     icon: ShoppingBag,
   },
   {
+    to: '/profile',
+    label: 'Profil & Keamanan',
+    shortLabel: 'Profil',
+    icon: UserCog,
+  },
+  {
     to: '/admin/finance',
     label: 'Approval Finance',
     shortLabel: 'Finance',
@@ -118,6 +126,11 @@ const NAV_ITEMS: NavItem[] = [
   },
 ];
 
+interface BeforeInstallPromptEvent extends Event {
+  prompt: () => Promise<void>;
+  userChoice: Promise<{ outcome: 'accepted' | 'dismissed'; platform: string }>;
+}
+
 export const VeylixLayout: React.FC = () => {
   const { user, agent, logout } = useAuthStore();
   const { locale, toggleLocale } = useLangStore();
@@ -125,6 +138,30 @@ export const VeylixLayout: React.FC = () => {
   const location = useLocation();
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
+  const [installPrompt, setInstallPrompt] = useState<BeforeInstallPromptEvent | null>(null);
+
+  useEffect(() => {
+    const handleBeforeInstallPrompt = (e: Event) => {
+      e.preventDefault();
+      setInstallPrompt(e as BeforeInstallPromptEvent);
+    };
+    const handleAppInstalled = () => {
+      setInstallPrompt(null);
+    };
+    window.addEventListener('beforeinstallprompt', handleBeforeInstallPrompt);
+    window.addEventListener('appinstalled', handleAppInstalled);
+    return () => {
+      window.removeEventListener('beforeinstallprompt', handleBeforeInstallPrompt);
+      window.removeEventListener('appinstalled', handleAppInstalled);
+    };
+  }, []);
+
+  const handleInstallPwa = async () => {
+    if (!installPrompt) return;
+    await installPrompt.prompt();
+    await installPrompt.userChoice;
+    setInstallPrompt(null);
+  };
 
   const role = user?.role ?? 'jamaah';
   const visibleNav = NAV_ITEMS.filter(
@@ -194,10 +231,20 @@ export const VeylixLayout: React.FC = () => {
               </div>
               {agent && <RankBadge rank={agent.rank_code} />}
             </div>
+            {installPrompt && (
+              <button
+                type="button"
+                onClick={handleInstallPwa}
+                className="mt-2.5 flex w-full items-center justify-center gap-2 rounded-xl border border-[#E4DEC9] bg-white/80 px-3 py-2 text-xs font-semibold text-[#5A5346] hover:bg-[#FDE896]/50 hover:text-[#2A261E] transition-colors"
+              >
+                <Download className="h-3.5 w-3.5" />
+                Install App (PWA)
+              </button>
+            )}
             <button
               type="button"
               onClick={handleLogout}
-              className="mt-3 flex w-full items-center justify-center gap-2 rounded-xl border border-[#E4DEC9] bg-[#EAE4D6]/60 px-3 py-2 text-xs font-semibold text-[#9E4221] hover:bg-[#FCE8DF] transition-colors"
+              className="mt-2.5 flex w-full items-center justify-center gap-2 rounded-xl border border-[#E4DEC9] bg-[#EAE4D6]/60 px-3 py-2 text-xs font-semibold text-[#9E4221] hover:bg-[#FCE8DF] transition-colors"
             >
               <LogOut className="h-3.5 w-3.5" />
               Keluar Sesi
@@ -262,14 +309,18 @@ export const VeylixLayout: React.FC = () => {
                 <span>{locale.toUpperCase()}</span>
               </button>
 
-              <div className="flex items-center gap-2 rounded-full border border-[#E4DEC9] bg-[#EAE4D6]/70 py-1 pl-1.5 pr-3">
+              <NavLink
+                to="/profile"
+                title="Profil & Keamanan"
+                className="flex items-center gap-2 rounded-full border border-[#E4DEC9] bg-[#EAE4D6]/70 py-1 pl-1.5 pr-3 transition-colors hover:bg-[#FDE896]/60"
+              >
                 <div className="flex h-7 w-7 items-center justify-center rounded-full bg-[#FDE896] text-xs font-extrabold text-[#2A261E]">
                   {(user?.name ?? 'A').charAt(0).toUpperCase()}
                 </div>
                 <span className="hidden sm:inline max-w-[120px] truncate text-xs font-bold text-[#2A261E]">
                   {user?.name ?? 'User'}
                 </span>
-              </div>
+              </NavLink>
             </div>
           </header>
 
@@ -338,10 +389,21 @@ export const VeylixLayout: React.FC = () => {
               })}
             </nav>
 
+            {installPrompt && (
+              <button
+                type="button"
+                onClick={handleInstallPwa}
+                className="mt-3 flex items-center justify-center gap-2 rounded-2xl border border-[#E4DEC9] bg-white/80 px-4 py-2.5 text-xs font-semibold text-[#5A5346]"
+              >
+                <Download className="h-4 w-4" />
+                Install App (PWA)
+              </button>
+            )}
+
             <button
               type="button"
               onClick={handleLogout}
-              className="mt-4 flex items-center justify-center gap-2 rounded-2xl bg-[#FCE8DF] px-4 py-3 text-sm font-bold text-[#9E4221]"
+              className="mt-3 flex items-center justify-center gap-2 rounded-2xl bg-[#FCE8DF] px-4 py-3 text-sm font-bold text-[#9E4221]"
             >
               <LogOut className="h-4 w-4" />
               Keluar

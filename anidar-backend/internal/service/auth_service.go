@@ -20,9 +20,11 @@ import (
 )
 
 var (
-	ErrInvalidCredentials = errors.New("identitas atau kata sandi tidak valid")
-	ErrAccountInactive    = errors.New("akun Anda sedang dinonaktifkan, silakan hubungi admin")
-	ErrInvalidRefreshToken = errors.New("refresh token tidak valid atau telah kadaluarsa")
+	ErrInvalidCredentials     = errors.New("identitas atau kata sandi tidak valid")
+	ErrAccountInactive        = errors.New("akun Anda sedang dinonaktifkan, silakan hubungi admin")
+	ErrInvalidRefreshToken    = errors.New("refresh token tidak valid atau telah kadaluarsa")
+	ErrInvalidCurrentPassword = errors.New("kata sandi saat ini tidak sesuai")
+	ErrPasswordTooShort       = errors.New("kata sandi baru minimal 8 karakter")
 )
 
 type AuthService interface {
@@ -30,6 +32,8 @@ type AuthService interface {
 	Login(ctx context.Context, req *domain.LoginRequest) (*domain.LoginResponse, error)
 	RefreshToken(ctx context.Context, req *domain.RefreshTokenRequest) (*domain.LoginResponse, error)
 	GetProfile(ctx context.Context, userID uuid.UUID) (*domain.UserProfileResponse, error)
+	UpdateProfile(ctx context.Context, userID uuid.UUID, req *domain.UpdateProfileRequest) (*domain.UserProfileResponse, error)
+	ChangePassword(ctx context.Context, userID uuid.UUID, req *domain.ChangePasswordRequest) error
 	SetNotificationService(notifier NotificationService)
 	SetPassportFraudService(fraudService PassportFraudService)
 }
@@ -496,6 +500,108 @@ func (s *authService) GetProfile(ctx context.Context, userID uuid.UUID) (*domain
 		Agent:     agentProfileResp,
 		CreatedAt: user.CreatedAt,
 	}, nil
+}
+
+func (s *authService) UpdateProfile(ctx context.Context, userID uuid.UUID, req *domain.UpdateProfileRequest) (*domain.UserProfileResponse, error) {
+	user, err := s.userRepo.FindByID(ctx, userID)
+	if err != nil {
+		return nil, err
+	}
+
+	name := strings.TrimSpace(req.Name)
+	phone := strings.TrimSpace(req.Phone)
+
+	// Check phone uniqueness if changed
+	if phone != user.Phone {
+		existing, err := s.userRepo.FindByPhone(ctx, phone)
+		if err == nil && existing != nil && existing.ID != userID {
+			return nil, postgres.ErrDuplicatePhone
+		}
+		if err != nil && !errors.Is(err, postgres.ErrUserNotFound) {
+			return nil, fmt.Errorf("gagal memverifikasi nomor telepon: %w", err)
+		}
+	}
+
+	txErr := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		userUpdates := map[string]interface{}{
+			"name":       name,
+			"phone":      phone,
+			"updated_at": time.Now(),
+		}
+		if err := tx.Model(&domain.User{}).Where("id = ?", userID).Updates(userUpdates).Error; err != nil {
+			var pgErr *pgconn.PgError
+			if errors.As(err, &pgErr) && pgErr.Code == "23505" && pgErr.ConstraintName == "users_phone_key" {
+				return postgres.ErrDuplicatePhone
+			}
+			return fmt.Errorf("gagal memperbarui data pengguna: %w", err)
+		}
+
+		var agent domain.Agent
+		err := tx.Where("user_id = ?", userID).First(&agent).Error
+		if err != nil {
+			if errors.Is(err, gorm.ErrRecordNotFound) {
+				return nil
+			}
+			return fmt.Errorf("gagal memuat profil mitra: %w", err)
+		}
+
+		agentUpdates := map[string]interface{}{
+			"bank_name":           strings.TrimSpace(req.BankName),
+			"bank_account_number": strings.TrimSpace(req.BankAccountNumber),
+			"bank_account_holder": strings.TrimSpace(req.BankAccountHolder),
+			"updated_at":          time.Now(),
+		}
+		if nik := strings.TrimSpace(req.NIK); nik != "" {
+			agentUpdates["nik"] = nik
+		}
+
+		if err := tx.Model(&domain.Agent{}).Where("id = ?", agent.ID).Updates(agentUpdates).Error; err != nil {
+			var pgErr *pgconn.PgError
+			if errors.As(err, &pgErr) && pgErr.Code == "23505" && pgErr.ConstraintName == "agents_nik_key" {
+				return postgres.ErrDuplicateNIK
+			}
+			return fmt.Errorf("gagal memperbarui profil mitra: %w", err)
+		}
+
+		return nil
+	})
+	if txErr != nil {
+		return nil, txErr
+	}
+
+	return s.GetProfile(ctx, userID)
+}
+
+func (s *authService) ChangePassword(ctx context.Context, userID uuid.UUID, req *domain.ChangePasswordRequest) error {
+	if len(req.NewPassword) < 8 {
+		return ErrPasswordTooShort
+	}
+
+	user, err := s.userRepo.FindByID(ctx, userID)
+	if err != nil {
+		return err
+	}
+
+	if !utils.CheckPasswordHash(req.CurrentPassword, user.PasswordHash) {
+		return ErrInvalidCurrentPassword
+	}
+
+	hashedPassword, err := utils.HashPassword(req.NewPassword)
+	if err != nil {
+		return fmt.Errorf("gagal mengamankan kata sandi baru: %w", err)
+	}
+
+	if err := s.db.WithContext(ctx).
+		Model(&domain.User{}).
+		Where("id = ?", userID).
+		Updates(map[string]interface{}{
+			"password_hash": hashedPassword,
+			"updated_at":    time.Now(),
+		}).Error; err != nil {
+		return fmt.Errorf("gagal menyimpan kata sandi baru: %w", err)
+	}
+
+	return nil
 }
 
 func (s *authService) generateUniqueReferralCode(ctx context.Context) (string, error) {

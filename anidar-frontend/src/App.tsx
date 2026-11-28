@@ -17,6 +17,7 @@ import { PassportOcrPage } from './pages/passport/PassportOcrPage';
 import { ShopPage } from './pages/shop/ShopPage';
 import { LogisticsOrdersPage } from './pages/admin/LogisticsOrdersPage';
 import { UmrohPackagesPage } from './pages/packages/UmrohPackagesPage';
+import { ProfilePage } from './pages/profile/ProfilePage';
 
 export const AppRoutes: React.FC = () => (
   <Routes>
@@ -32,6 +33,7 @@ export const AppRoutes: React.FC = () => (
         <Route path="/voice-doa" element={<VoiceDoaPage />} />
         <Route path="/passport-ocr" element={<PassportOcrPage />} />
         <Route path="/shop" element={<ShopPage />} />
+        <Route path="/profile" element={<ProfilePage />} />
 
         <Route element={<ProtectedRoute allowedRoles={['super_admin', 'finance']} />}>
           <Route path="/admin/finance" element={<FinanceApprovalPage />} />

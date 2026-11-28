@@ -198,6 +198,8 @@ func main() {
 		{
 			// Current user profile
 			protected.GET("/auth/me", authHandler.GetMe)
+			protected.PUT("/auth/profile", authHandler.UpdateProfile)
+			protected.PUT("/auth/password", authHandler.ChangePassword)
 
 			// Agent Routes (Protected for agent & super_admin)
 			agentGroup := protected.Group("/agents")

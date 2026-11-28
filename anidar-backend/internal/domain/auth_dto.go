@@ -138,3 +138,19 @@ type AdminUpdateAgentProfileRequest struct {
 	HasCompletedUmrah bool   `json:"has_completed_umrah"`
 	NewPassword       string `json:"new_password" binding:"omitempty,min=8,max=100"`
 }
+
+// UpdateProfileRequest represents the payload for authenticated user self-profile update
+type UpdateProfileRequest struct {
+	Name              string `json:"name" binding:"required,min=2,max=150"`
+	Phone             string `json:"phone" binding:"required,min=8,max=30"`
+	NIK               string `json:"nik" binding:"omitempty,len=16"`
+	BankName          string `json:"bank_name" binding:"omitempty,max=50"`
+	BankAccountNumber string `json:"bank_account_number" binding:"omitempty,max=50"`
+	BankAccountHolder string `json:"bank_account_holder" binding:"omitempty,max=150"`
+}
+
+// ChangePasswordRequest represents the payload for changing the authenticated user's password
+type ChangePasswordRequest struct {
+	CurrentPassword string `json:"current_password" binding:"required"`
+	NewPassword     string `json:"new_password" binding:"required,min=8,max=100"`
+}

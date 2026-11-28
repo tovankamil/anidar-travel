@@ -99,6 +99,8 @@ func setupTestEngineWithDB(t *testing.T) (*gin.Engine, *config.Config, *gorm.DB)
 		protected.Use(middleware.JWTAuth(cfg.JWT.Secret))
 		{
 			protected.GET("/auth/me", authHandler.GetMe)
+			protected.PUT("/auth/profile", authHandler.UpdateProfile)
+			protected.PUT("/auth/password", authHandler.ChangePassword)
 
 			agentGroup := protected.Group("/agents")
 			agentGroup.Use(middleware.RequireRoles("agent", "super_admin"))

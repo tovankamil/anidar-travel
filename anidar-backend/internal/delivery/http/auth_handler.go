@@ -134,3 +134,78 @@ func (h *AuthHandler) GetMe(c *gin.Context) {
 
 	utils.JSONSuccess(c, http.StatusOK, "Berhasil memuat profil pengguna", profile)
 }
+
+// UpdateProfile updates the authenticated user's profile (and agent bank/NIK info if applicable)
+// PUT /api/v1/auth/profile (Protected)
+func (h *AuthHandler) UpdateProfile(c *gin.Context) {
+	userIDVal, exists := c.Get(middleware.CtxUserID)
+	if !exists {
+		utils.JSONUnauthorized(c, "Sesi tidak teridentifikasi")
+		return
+	}
+
+	userID, ok := userIDVal.(uuid.UUID)
+	if !ok {
+		utils.JSONUnauthorized(c, "Format identitas sesi tidak valid")
+		return
+	}
+
+	var req domain.UpdateProfileRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		utils.JSONError(c, http.StatusBadRequest, "Format data profil tidak valid", err.Error())
+		return
+	}
+
+	profile, err := h.authService.UpdateProfile(c.Request.Context(), userID, &req)
+	if err != nil {
+		if errors.Is(err, postgres.ErrUserNotFound) {
+			utils.JSONError(c, http.StatusNotFound, err.Error(), nil)
+			return
+		}
+		if errors.Is(err, postgres.ErrDuplicatePhone) || errors.Is(err, postgres.ErrDuplicateNIK) {
+			utils.JSONError(c, http.StatusConflict, err.Error(), nil)
+			return
+		}
+		utils.JSONError(c, http.StatusInternalServerError, "Gagal memperbarui profil pengguna", err.Error())
+		return
+	}
+
+	utils.JSONSuccess(c, http.StatusOK, "Profil berhasil diperbarui", profile)
+}
+
+// ChangePassword changes the authenticated user's password after verifying the current password
+// PUT /api/v1/auth/password (Protected)
+func (h *AuthHandler) ChangePassword(c *gin.Context) {
+	userIDVal, exists := c.Get(middleware.CtxUserID)
+	if !exists {
+		utils.JSONUnauthorized(c, "Sesi tidak teridentifikasi")
+		return
+	}
+
+	userID, ok := userIDVal.(uuid.UUID)
+	if !ok {
+		utils.JSONUnauthorized(c, "Format identitas sesi tidak valid")
+		return
+	}
+
+	var req domain.ChangePasswordRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		utils.JSONError(c, http.StatusBadRequest, "Format ubah kata sandi tidak valid", err.Error())
+		return
+	}
+
+	if err := h.authService.ChangePassword(c.Request.Context(), userID, &req); err != nil {
+		if errors.Is(err, service.ErrInvalidCurrentPassword) || errors.Is(err, service.ErrPasswordTooShort) {
+			utils.JSONError(c, http.StatusBadRequest, err.Error(), nil)
+			return
+		}
+		if errors.Is(err, postgres.ErrUserNotFound) {
+			utils.JSONError(c, http.StatusNotFound, err.Error(), nil)
+			return
+		}
+		utils.JSONError(c, http.StatusInternalServerError, "Gagal memperbarui kata sandi", err.Error())
+		return
+	}
+
+	utils.JSONSuccess(c, http.StatusOK, "Kata sandi berhasil diperbarui", nil)
+}
