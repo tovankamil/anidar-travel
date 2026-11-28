@@ -7,7 +7,7 @@ import { useLangStore } from '../../store/langStore';
 export const LoginPage: React.FC = () => {
   const navigate = useNavigate();
   const { login, isLoading, error, clearError } = useAuthStore();
-  const { locale, toggleLocale } = useLangStore();
+  const { locale, setLocale } = useLangStore();
   const [identifier, setIdentifier] = useState('');
   const [password, setPassword] = useState('');
 
@@ -26,42 +26,72 @@ export const LoginPage: React.FC = () => {
   };
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-[#EFECE3] px-4 py-10">
-      <div className="w-full max-w-md">
-        <div className="mb-4 flex justify-end">
-          <button
-            type="button"
-            onClick={toggleLocale}
-            className="inline-flex items-center gap-1.5 rounded-full border border-[#E4DEC9] bg-[#FBF9F4] px-3 py-1 text-xs font-bold text-[#2A261E] shadow-xs hover:bg-[#EAE4D6]"
-          >
-            <Globe className="h-3.5 w-3.5 text-[#8A6100]" />
-            <span>{isEn ? 'EN • English' : 'ID • Bahasa Indonesia'}</span>
-          </button>
-        </div>
-
+    <div
+      className="relative flex min-h-screen items-center justify-center bg-[#0F172A] bg-cover bg-center bg-no-repeat px-4 py-10"
+      style={{ backgroundImage: "url('/images/login-bg.jpg')" }}
+    >
+      <div
+        className="pointer-events-none absolute inset-0 bg-gradient-to-b from-[#0D1424]/60 via-[#151A26]/50 to-[#1F1B14]/75"
+        aria-hidden="true"
+      />
+      <div className="relative z-10 w-full max-w-md">
         <div className="mb-6 text-center">
-          <div className="mx-auto mb-3 flex h-14 w-14 items-center justify-center rounded-2xl bg-[#2A261E] text-[#FDE896] shadow-md">
+          <div className="mx-auto mb-3 flex h-14 w-14 items-center justify-center rounded-2xl border border-[#FDE896]/40 bg-[#2A261E]/90 text-[#FDE896] shadow-lg backdrop-blur-xs">
             <Sparkles className="h-7 w-7" />
           </div>
-          <h1 className="text-2xl font-extrabold tracking-tight text-[#2A261E]">
+          <h1 className="text-2xl font-extrabold tracking-tight text-[#FBF9F4] drop-shadow-sm">
             Anidar Travel
           </h1>
-          <p className="mt-1 text-sm text-[#6F685A]">
+          <p className="mt-1 text-sm font-medium text-[#FDE896]/90 drop-shadow-sm">
             {isEn
               ? 'Smart Shariah Umroh & Agency FinTech Ecosystem'
               : 'Ekosistem Pintar Keagenan Umroh Syariah'}
           </p>
         </div>
 
-        <div className="veylix-card p-6 sm:p-8">
-          <h2 className="text-lg font-bold text-[#2A261E]">
-            {isEn ? 'Sign In to Portal' : 'Masuk ke Portal'}
-          </h2>
-          <p className="mt-1 text-xs text-[#6F685A]">
-            {isEn
-              ? 'Use your registered email or WhatsApp number.'
-              : 'Gunakan email atau nomor WhatsApp terdaftar Anda.'}
-          </p>
+        <div className="veylix-card !bg-[#FBF9F4]/95 p-6 shadow-2xl backdrop-blur-md sm:p-8">
+          <div className="flex items-start justify-between gap-3">
+            <div>
+              <h2 className="text-lg font-bold text-[#2A261E]">
+                {isEn ? 'Sign In to Portal' : 'Masuk ke Portal'}
+              </h2>
+              <p className="mt-1 text-xs text-[#6F685A]">
+                {isEn
+                  ? 'Use your registered email or WhatsApp number.'
+                  : 'Gunakan email atau nomor WhatsApp terdaftar Anda.'}
+              </p>
+            </div>
+
+            <div
+              role="group"
+              aria-label="Language switcher"
+              className="inline-flex shrink-0 items-center rounded-full border border-[#E4DEC9] bg-[#EFECE3] p-0.5 text-[11px] font-bold"
+            >
+              <Globe className="ml-1.5 mr-1 h-3.5 w-3.5 text-[#8A6100]" />
+              <button
+                type="button"
+                onClick={() => setLocale('id')}
+                className={`rounded-full px-2.5 py-1 transition ${
+                  !isEn
+                    ? 'bg-[#2A261E] text-[#FDE896] shadow-xs'
+                    : 'text-[#6F685A] hover:text-[#2A261E]'
+                }`}
+              >
+                ID
+              </button>
+              <button
+                type="button"
+                onClick={() => setLocale('en')}
+                className={`rounded-full px-2.5 py-1 transition ${
+                  isEn
+                    ? 'bg-[#2A261E] text-[#FDE896] shadow-xs'
+                    : 'text-[#6F685A] hover:text-[#2A261E]'
+                }`}
+              >
+                EN
+              </button>
+            </div>
+          </div>
 
           {error && (
             <div className="mt-4 flex items-start gap-2.5 rounded-2xl border border-[#F6CCB9] bg-[#FCE8DF] p-3.5 text-xs font-medium text-[#9E4221]">

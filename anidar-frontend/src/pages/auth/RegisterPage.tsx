@@ -59,21 +59,28 @@ export const RegisterPage: React.FC = () => {
   };
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-[#EFECE3] px-4 py-10">
-      <div className="w-full max-w-xl">
+    <div
+      className="relative flex min-h-screen items-center justify-center bg-[#0F172A] bg-cover bg-center bg-no-repeat px-4 py-10"
+      style={{ backgroundImage: "url('/images/login-bg.jpg')" }}
+    >
+      <div
+        className="pointer-events-none absolute inset-0 bg-gradient-to-b from-[#0D1424]/60 via-[#151A26]/55 to-[#1F1B14]/80"
+        aria-hidden="true"
+      />
+      <div className="relative z-10 w-full max-w-xl">
         <div className="mb-6 text-center">
-          <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-[#2A261E] text-[#FDE896]">
+          <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-2xl border border-[#FDE896]/40 bg-[#2A261E]/90 text-[#FDE896] shadow-lg backdrop-blur-xs">
             <Sparkles className="h-6 w-6" />
           </div>
-          <h1 className="text-2xl font-extrabold text-[#2A261E]">
+          <h1 className="text-2xl font-extrabold text-[#FBF9F4] drop-shadow-sm">
             Registrasi Mitra & Jamaah
           </h1>
-          <p className="mt-1 text-xs text-[#6F685A]">
+          <p className="mt-1 text-xs font-medium text-[#FDE896]/90 drop-shadow-sm">
             Bergabung dengan Anidar Travel Smart Ecosystem (Akad Syariah Transparan)
           </p>
         </div>
 
-        <div className="veylix-card p-6 sm:p-8">
+        <div className="veylix-card !bg-[#FBF9F4]/95 p-6 shadow-2xl backdrop-blur-md sm:p-8">
           {(error || validationError) && (
             <div className="mb-4 flex items-start gap-2 rounded-2xl border border-[#F6CCB9] bg-[#FCE8DF] p-3.5 text-xs font-medium text-[#9E4221]">
               <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />

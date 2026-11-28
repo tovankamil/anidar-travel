@@ -31,7 +31,13 @@ A Shariah-compliant Umroh Travel & Agency FinTech Ecosystem built with **Go (Gin
 - **Ibadah Essentials Shop & Logistics Fulfillment**:
   - Product catalog, cart checkout, and dedicated logistics role workflow for shipping status, courier, and tracking number updates.
 - **Voice Doa Ka'bah (Offline-First PWA)**:
-  - Manasik prayer audio guide with Arabic text, transliteration, translation, Thawaf/Sa'i counter (`0–7`), animated audio waveform, and offline cache support.
+  - Manasik prayer audio guide with Arabic text, transliteration, translation, Thawaf/Sa'i counter (`0–7`), animated audio waveform, 1-click **Install App (PWA)** prompt, and offline cache support.
+- **Member Profile & Self-Service Security**:
+  - Dedicated `/profile` portal for partners and members to update personal identity, NIK, bank account details (`PUT /api/v1/auth/profile`), and change passwords (`PUT /api/v1/auth/password`).
+- **Production Observability, Idempotency & Security**:
+  - **OpenAPI 3.0.3 / Swagger UI** at `/docs` and `/openapi.json`, plus **Prometheus Metrics** at `/metrics`.
+  - **HTTP `Idempotency-Key` Middleware** (`24h` replay cache + `409 Conflict` concurrent guard) on financial mutations, **Per-IP Rate Limiting** on auth endpoints, **Structured JSON Logging** (`log/slog` + `X-Request-ID`), and **HTTP Security Headers**.
+  - **Bilingual UI (`EN` / `ID`)** across portal, navigation, and core pages, paired with **React.lazy** route-based code splitting.
 
 ---
 
@@ -106,7 +112,7 @@ flowchart LR
 | **Backend** | Go 1.22, Gin Web Framework, GORM, PostgreSQL 16 (`pgcrypto`), JWT, HMAC-SHA512 Webhooks |
 | **Frontend** | React 19, TypeScript, Vite 6, Tailwind CSS v4, Zustand, Axios, Framer Motion, jsPDF, Lucide Icons, Vite PWA |
 | **Testing** | Go `testing` + `httptest`, Vitest 3, React Testing Library, `@testing-library/jest-dom` |
-| **CI/CD & Infra** | GitHub Actions, Nginx Reverse Proxy, `systemd`, AlmaLinux / Linux |
+| **CI/CD & Infra** | GitHub Actions, Trivy Security Scanner, Nginx Reverse Proxy (HTTP/2 + Gzip), `systemd`, Docker Multi-Stage, AlmaLinux / Linux |
 
 ---
 
@@ -131,9 +137,11 @@ SQL migrations are located in `anidar-backend/db/migrations/`:
 - `notification_test.go` — Async notification worker pool and audit log dispatching.
 - `passport_fraud_test.go` — ICAO 9303 MRZ parsing, 6-month expiry rule, and fraud unblock flow.
 - `payment_gateway_test.go` — VA, Dynamic QRIS, and Manual Finance approval workflows.
+- `profile_test.go` — Self-service profile/bank update, bcrypt password change, and re-login verification.
 - `security_pentest_test.go` — RBAC boundary checks, JWT tampering, and SQL/payload validation.
 - `shop_test.go` — E-commerce checkout and logistics shipping updates.
 - `umroh_package_test.go` — Package listing, seat locking (`FOR UPDATE`), and wallet/savings deduction.
+- `internal/middleware/idempotency_test.go` — HTTP `Idempotency-Key` replay (`X-Idempotency-Replayed`) and concurrent in-flight `409 Conflict` tests.
 
 Run backend tests:
 ```bash
@@ -144,9 +152,10 @@ go test ./cmd/api/...
 ```
 
 ### Frontend Test Suites (`anidar-frontend/src/__tests__/`)
-24 automated tests across 7 suites:
+28 automated tests across 8 suites:
 - `CommissionHistory.test.tsx` — 5-Pos Zero-Deficit rules, Admin DP bonus modal, and Agent personal bonus history.
 - `PassportOcrAndFraud.test.tsx` — MRZ parser UI and Super Admin fraud monitor unblock controls.
+- `ProfilePage.test.tsx` — Profile & bank update form, password validation, and `PUT /auth/password` submission.
 - `RbacAndBadgeGate.test.tsx` — `ProtectedRoute` RBAC and Golden Ka'bah Badge lock/unlock UI.
 - `ShopAndLogistics.test.tsx` — Cart calculation, checkout, and logistics shipping status form.
 - `UmrohPackages.test.tsx` — Package filtering, booking modal calculation, and admin controls.
@@ -166,6 +175,40 @@ npm run build
   - **Prometheus Metrics** at `/metrics` (`anidar_http_requests_total`, `anidar_http_errors_total`, `anidar_db_open_connections`, `anidar_uptime_seconds`).
   - **Structured JSON Logging** via `log/slog` with `X-Request-ID` correlation, HTTP security headers, and per-IP rate limiting on `/auth/login` and `/auth/register`.
 - **Bilingual UI (`EN` / `ID`)**: Instant language toggle on the portal and top navigation bar.
+
+---
+
+## Performance, Load Testing (k6) & Server Specifications
+
+### k6 Load Testing (`tests/load/k6-api-loadtest.js`)
+The repository includes a reproducible **Grafana k6** load test script targeting public health/system endpoints (`0 → 150 VUs` over 75s) and optional JWT-authenticated API flows (`GET /api/v1/packages`, `GET /api/v1/auth/me`).
+
+Run the load test:
+```bash
+# Public read ramp (0 -> 150 VUs)
+k6 run tests/load/k6-api-loadtest.js
+
+# Full load test including JWT-authenticated endpoints
+k6 run -e BASE_URL=https://anidar.tofan.my.id -e AUTH_IDENTIFIER=<email_or_phone> -e AUTH_PASSWORD=<password> tests/load/k6-api-loadtest.js
+```
+
+**Measured Production Benchmark (`0 → 150 VUs`, 75s over HTTPS + Cloudflare)**:
+| Metric | Measured Result | Threshold | Status |
+| :--- | :--- | :--- | :--- |
+| **Peak Virtual Users** | `150 VUs` (`17,335` iterations) | — | Pass |
+| **Total HTTP Requests** | `34,670` requests | — | Pass |
+| **Throughput (RPS)** | **`459.81 req/s`** | — | Pass |
+| **Error Rate (`http_req_failed`)** | **`0.00%`** (`0` failed) | `< 1%` | **PASS** |
+| **Average Latency** | `44.33 ms` | — | Pass |
+| **Latency `p(95)`** | **`55.74 ms`** (`/health` + DB ping: `56.05 ms`) | `< 300 ms` | **PASS** |
+| **Latency `p(99)`** | **`74.38 ms`** | `< 800 ms` | **PASS** |
+
+### Server Specifications & Scaling Guide
+
+| Environment | Compute & Memory | Database & Runtime Tuning | Estimated Capacity |
+| :--- | :--- | :--- | :--- |
+| **Current Production VPS** | **2 vCPU**, **2 GB RAM** (`1.96 GB`, no swap), **19 GB SSD** | Single Go binary + PostgreSQL 16 (`DB_MAX_OPEN_CONNS=25`), Nginx HTTP/2 + Gzip + `keepalive 32`, Cloudflare CDN, `LimitNOFILE=65536`, `somaxconn=4096` | **1,000+ concurrent** static/PWA browsers; **±150–300 concurrent** active API users; **±30–80 write TPS** (`FOR UPDATE` ACID transactions) |
+| **Recommended for > 10,000 Users** | **4–8 vCPU**, **8–16 GB RAM**, **80+ GB NVMe SSD** (plus 2–4 GB Swap) | Dedicated/Managed PostgreSQL 16 node (`DB_MAX_OPEN_CONNS=50–100` or **PgBouncer**), **Redis** for distributed `Idempotency-Key` & rate-limiter state, automated daily `pg_dump`/WAL backups | **10,000+ registered users** with **1,000+ concurrent** active API users and **200+ write TPS** |
 
 ---
 
@@ -206,5 +249,5 @@ Access the application at `http://localhost:8080`, Swagger UI at `http://localho
 ## CI/CD Pipeline
 
 The repository includes `.github/workflows/deploy.yml`:
-- **On `pull_request` to `main`**: Runs Go tests, Vitest suites, and builds both backend and frontend bundles.
-- **On `push` to `main`**: Runs all CI checks, builds the Linux `amd64` Go binary and static React bundle, transfers artifacts to the target server via SSH/SCP using encrypted GitHub Repository Secrets (`VPS_HOST`, `VPS_USER`, `VPS_PASSWORD`), and restarts the `systemd` service.
+- **On `pull_request` to `main`**: Runs Go tests, Vitest suites, **Trivy** (`vuln,secret,misconfig`) security scan, and builds both backend and frontend bundles.
+- **On `push` to `main`**: Runs all CI checks and Trivy security scan, builds the Linux `amd64` Go binary and static React bundle, transfers artifacts to the target server via SSH/SCP using encrypted GitHub Repository Secrets (`VPS_HOST`, `VPS_USER`, `VPS_PASSWORD`), applies SELinux context, and restarts the `systemd` service.
