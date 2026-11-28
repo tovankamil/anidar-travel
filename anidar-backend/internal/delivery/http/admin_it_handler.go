@@ -241,3 +241,60 @@ func (h *AdminITHandler) DeleteRow(c *gin.Context) {
 	}
 	utils.JSONSuccess(c, http.StatusOK, "Baris berhasil dihapus", gin.H{"id": id})
 }
+
+// GetMyMenus returns the allowed menu keys for the authenticated user's role.
+// GET /api/v1/rbac/my-menus
+func (h *AdminITHandler) GetMyMenus(c *gin.Context) {
+	roleVal, exists := c.Get(middleware.CtxRole)
+	if !exists {
+		utils.JSONForbidden(c, "Identitas peran tidak ditemukan pada sesi")
+		return
+	}
+	role, ok := roleVal.(string)
+	if !ok || role == "" {
+		utils.JSONForbidden(c, "Tipe data peran tidak valid")
+		return
+	}
+
+	res, err := h.svc.GetMyMenus(c.Request.Context(), role)
+	if err != nil {
+		utils.JSONError(c, http.StatusInternalServerError, "Gagal memuat daftar menu RBAC", err.Error())
+		return
+	}
+	utils.JSONSuccess(c, http.StatusOK, "Berhasil memuat daftar menu RBAC", res)
+}
+
+// GetRBACMatrix returns the full role-to-menu permission matrix for admin_it.
+// GET /api/v1/admin/it/rbac
+func (h *AdminITHandler) GetRBACMatrix(c *gin.Context) {
+	res, err := h.svc.GetRBACMatrix(c.Request.Context())
+	if err != nil {
+		utils.JSONError(c, http.StatusInternalServerError, "Gagal memuat matriks RBAC", err.Error())
+		return
+	}
+	utils.JSONSuccess(c, http.StatusOK, "Berhasil memuat matriks RBAC", res)
+}
+
+// UpdateRBACMatrix updates the role-to-menu permission matrix (strictly admin_it only).
+// PUT /api/v1/admin/it/rbac
+func (h *AdminITHandler) UpdateRBACMatrix(c *gin.Context) {
+	var req domain.UpdateRBACMatrixRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		utils.JSONError(c, http.StatusBadRequest, "Payload matriks RBAC tidak valid", err.Error())
+		return
+	}
+
+	updatedBy := domain.RoleAdminIT
+	if uid, exists := c.Get(middleware.CtxUserID); exists {
+		if u, ok := uid.(uuid.UUID); ok {
+			updatedBy = u.String()
+		}
+	}
+
+	res, err := h.svc.UpdateRBACMatrix(c.Request.Context(), req.Permissions, updatedBy)
+	if err != nil {
+		utils.JSONError(c, http.StatusInternalServerError, "Gagal memperbarui matriks RBAC", err.Error())
+		return
+	}
+	utils.JSONSuccess(c, http.StatusOK, "Matriks RBAC berhasil diperbarui", res)
+}

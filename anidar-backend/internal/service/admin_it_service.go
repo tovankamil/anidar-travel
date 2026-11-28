@@ -12,6 +12,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"time"
 
 	"anidar-backend/internal/domain"
 	"anidar-backend/internal/middleware"
@@ -40,18 +41,26 @@ type AdminITService interface {
 	InsertRow(ctx context.Context, table string, data map[string]interface{}) (map[string]interface{}, error)
 	UpdateRow(ctx context.Context, table string, id string, data map[string]interface{}) (map[string]interface{}, error)
 	DeleteRow(ctx context.Context, table string, id string) error
+	GetMyMenus(ctx context.Context, role string) (*domain.RBACMyMenusResponse, error)
+	GetRBACMatrix(ctx context.Context) (*domain.RBACMatrixResponse, error)
+	UpdateRBACMatrix(ctx context.Context, permissions map[string]map[string]bool, updatedBy string) (*domain.RBACMatrixResponse, error)
 }
 
 type adminITService struct {
-	db          *gorm.DB
-	cpuMu       sync.Mutex
-	prevCPUTime uint64
-	prevCPUIdle uint64
+	db           *gorm.DB
+	cpuMu        sync.Mutex
+	prevCPUTime  uint64
+	prevCPUIdle  uint64
+	rbacMu       sync.RWMutex
+	rbacFallback map[string]map[string]bool
 }
 
 // NewAdminITService instantiates a new AdminITService.
 func NewAdminITService(db *gorm.DB) AdminITService {
-	return &adminITService{db: db}
+	return &adminITService{
+		db:           db,
+		rbacFallback: domain.DefaultRBACMatrix(),
+	}
 }
 
 func (s *adminITService) GetTelemetry(ctx context.Context) (*domain.ServerTelemetry, error) {
@@ -635,4 +644,145 @@ func scanDynamicRows(rows *sql.Rows) ([]map[string]interface{}, error) {
 
 func round2(v float64) float64 {
 	return math.Round(v*100) / 100
+}
+
+func cloneRBACMatrix(src map[string]map[string]bool) map[string]map[string]bool {
+	dst := make(map[string]map[string]bool, len(src))
+	for role, menus := range src {
+		row := make(map[string]bool, len(menus))
+		for k, v := range menus {
+			row[k] = v
+		}
+		dst[role] = row
+	}
+	return dst
+}
+
+func (s *adminITService) loadRBACMatrix(ctx context.Context) map[string]map[string]bool {
+	s.rbacMu.RLock()
+	matrix := cloneRBACMatrix(s.rbacFallback)
+	s.rbacMu.RUnlock()
+
+	if s.db != nil {
+		var rows []domain.RoleMenuPermission
+		if err := s.db.WithContext(ctx).Find(&rows).Error; err == nil && len(rows) > 0 {
+			for _, r := range rows {
+				if _, ok := matrix[r.Role]; !ok {
+					matrix[r.Role] = make(map[string]bool)
+				}
+				matrix[r.Role][r.MenuKey] = r.IsAllowed
+			}
+		}
+	}
+
+	if _, ok := matrix[domain.RoleAdminIT]; !ok {
+		matrix[domain.RoleAdminIT] = make(map[string]bool)
+	}
+	matrix[domain.RoleAdminIT]["admin_it"] = true
+
+	return matrix
+}
+
+func (s *adminITService) GetMyMenus(ctx context.Context, role string) (*domain.RBACMyMenusResponse, error) {
+	matrix := s.loadRBACMatrix(ctx)
+	rolePerms := matrix[role]
+
+	allowed := make([]string, 0, len(domain.RBACMenuKeys))
+	seen := make(map[string]bool, len(domain.RBACMenuKeys))
+	for _, menuKey := range domain.RBACMenuKeys {
+		if rolePerms != nil && rolePerms[menuKey] {
+			allowed = append(allowed, menuKey)
+			seen[menuKey] = true
+		}
+	}
+
+	if role == domain.RoleAdminIT && !seen["admin_it"] {
+		allowed = append(allowed, "admin_it")
+	}
+
+	return &domain.RBACMyMenusResponse{
+		Role:         role,
+		AllowedMenus: allowed,
+	}, nil
+}
+
+func (s *adminITService) GetRBACMatrix(ctx context.Context) (*domain.RBACMatrixResponse, error) {
+	matrix := s.loadRBACMatrix(ctx)
+	return &domain.RBACMatrixResponse{
+		Roles:       domain.RBACRoleDefinitions,
+		Menus:       domain.RBACMenuDefinitions,
+		Permissions: matrix,
+	}, nil
+}
+
+func (s *adminITService) UpdateRBACMatrix(ctx context.Context, permissions map[string]map[string]bool, updatedBy string) (*domain.RBACMatrixResponse, error) {
+	matrix := s.loadRBACMatrix(ctx)
+
+	validRoles := make(map[string]bool, len(domain.RBACRoles))
+	for _, r := range domain.RBACRoles {
+		validRoles[r] = true
+	}
+	validMenus := make(map[string]bool, len(domain.RBACMenuKeys))
+	for _, m := range domain.RBACMenuKeys {
+		validMenus[m] = true
+	}
+
+	for role, menuMap := range permissions {
+		if !validRoles[role] {
+			continue
+		}
+		if _, ok := matrix[role]; !ok {
+			matrix[role] = make(map[string]bool)
+		}
+		for menuKey, allowed := range menuMap {
+			if !validMenus[menuKey] {
+				continue
+			}
+			matrix[role][menuKey] = allowed
+		}
+	}
+
+	// Enforce admin_it always retains access to admin_it
+	if _, ok := matrix[domain.RoleAdminIT]; !ok {
+		matrix[domain.RoleAdminIT] = make(map[string]bool)
+	}
+	matrix[domain.RoleAdminIT]["admin_it"] = true
+
+	// Persist to in-memory fallback store
+	s.rbacMu.Lock()
+	s.rbacFallback = cloneRBACMatrix(matrix)
+	s.rbacMu.Unlock()
+
+	// Persist to PostgreSQL if available and migrated
+	if s.db != nil {
+		now := time.Now()
+		if strings.TrimSpace(updatedBy) == "" {
+			updatedBy = domain.RoleAdminIT
+		}
+		var records []domain.RoleMenuPermission
+		for _, role := range domain.RBACRoles {
+			for _, menuKey := range domain.RBACMenuKeys {
+				records = append(records, domain.RoleMenuPermission{
+					Role:      role,
+					MenuKey:   menuKey,
+					IsAllowed: matrix[role][menuKey],
+					UpdatedBy: updatedBy,
+					UpdatedAt: now,
+				})
+			}
+		}
+		if len(records) > 0 {
+			// Ignore error only if table is not yet migrated (fallback store already updated)
+			_ = s.db.WithContext(ctx).Clauses(clause.OnConflict{
+				Columns:   []clause.Column{{Name: "role"}, {Name: "menu_key"}},
+				DoUpdates: clause.AssignmentColumns([]string{"is_allowed", "updated_by", "updated_at"}),
+			}).Create(&records).Error
+		}
+	}
+
+	return &domain.RBACMatrixResponse{
+		Roles:       domain.RBACRoleDefinitions,
+		Menus:       domain.RBACMenuDefinitions,
+		Permissions: matrix,
+	}, nil
 }

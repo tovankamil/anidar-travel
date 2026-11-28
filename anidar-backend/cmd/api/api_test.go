@@ -108,6 +108,7 @@ func setupTestEngineWithDB(t *testing.T) (*gin.Engine, *config.Config, *gorm.DB)
 			protected.GET("/auth/me", authHandler.GetMe)
 			protected.PUT("/auth/profile", authHandler.UpdateProfile)
 			protected.PUT("/auth/password", authHandler.ChangePassword)
+			protected.GET("/rbac/my-menus", adminITHandler.GetMyMenus)
 
 			agentGroup := protected.Group("/agents")
 			agentGroup.Use(middleware.RequireRoles("agent", "super_admin"))
@@ -218,9 +219,17 @@ func setupTestEngineWithDB(t *testing.T) (*gin.Engine, *config.Config, *gorm.DB)
 				adminITGroup.POST("/db/tables/:table", adminITHandler.InsertRow)
 				adminITGroup.PUT("/db/tables/:table/:id", adminITHandler.UpdateRow)
 				adminITGroup.DELETE("/db/tables/:table/:id", adminITHandler.DeleteRow)
+				adminITGroup.GET("/rbac", middleware.RequireStrictRoles("admin_it"), adminITHandler.GetRBACMatrix)
+				adminITGroup.PUT("/rbac", middleware.RequireStrictRoles("admin_it"), adminITHandler.UpdateRBACMatrix)
 			}
 		}
 	}
+
+	t.Cleanup(func() {
+		if sqlDB, err := dbInstance.DB.DB(); err == nil {
+			_ = sqlDB.Close()
+		}
+	})
 
 	return router, cfg, dbInstance.DB
 }

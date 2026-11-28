@@ -6,14 +6,16 @@ import type { UserRole } from '../types/api';
 
 interface ProtectedRouteProps {
   allowedRoles?: UserRole[];
+  menuKey?: string;
   children?: React.ReactNode;
 }
 
 export const ProtectedRoute: React.FC<ProtectedRouteProps> = ({
   allowedRoles,
+  menuKey,
   children,
 }) => {
-  const { isAuthenticated, user, isLoading } = useAuthStore();
+  const { isAuthenticated, user, allowedMenus, isLoading } = useAuthStore();
   const location = useLocation();
 
   if (isLoading || (isAuthenticated && !user)) {
@@ -31,7 +33,12 @@ export const ProtectedRoute: React.FC<ProtectedRouteProps> = ({
     return <Navigate to="/login" state={{ from: location }} replace />;
   }
 
-  if (allowedRoles && allowedRoles.length > 0 && !allowedRoles.includes(user.role)) {
+  const hasDynamicAccess =
+    menuKey && Array.isArray(allowedMenus)
+      ? allowedMenus.includes(menuKey)
+      : !allowedRoles || allowedRoles.length === 0 || allowedRoles.includes(user.role);
+
+  if (!hasDynamicAccess) {
     return (
       <div className="mx-auto max-w-lg py-12">
         <div className="veylix-card p-8 text-center">

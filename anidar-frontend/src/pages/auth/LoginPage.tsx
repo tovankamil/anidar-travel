@@ -19,7 +19,8 @@ export const LoginPage: React.FC = () => {
     if (!identifier.trim() || !password) return;
     try {
       await login(identifier.trim(), password);
-      navigate('/dashboard');
+      const loggedUser = useAuthStore.getState().user;
+      navigate(loggedUser?.role === 'admin_it' ? '/admin/it' : '/dashboard');
     } catch {
       // handled by store
     }

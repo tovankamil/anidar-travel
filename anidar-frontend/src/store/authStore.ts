@@ -4,6 +4,7 @@ import type {
   AgentProfile,
   ApiEnvelope,
   LoginResponse,
+  MyMenusResponse,
   RegisterPayload,
   UserProfile,
 } from '../types/api';
@@ -11,6 +12,7 @@ import type {
 interface AuthState {
   user: UserProfile | null;
   agent: AgentProfile | null;
+  allowedMenus: string[] | null;
   accessToken: string | null;
   refreshToken: string | null;
   isAuthenticated: boolean;
@@ -20,20 +22,32 @@ interface AuthState {
   register: (payload: RegisterPayload) => Promise<void>;
   logout: () => void;
   fetchProfile: () => Promise<void>;
+  refreshMyMenus: () => Promise<void>;
   setSession: (user: UserProfile, accessToken: string, refreshToken: string) => void;
   clearError: () => void;
 }
 
 const initialTokens = getStoredTokens();
 
-export const useAuthStore = create<AuthState>((set) => ({
+export const useAuthStore = create<AuthState>((set, get) => ({
   user: null,
   agent: null,
+  allowedMenus: null,
   accessToken: initialTokens.accessToken,
   refreshToken: initialTokens.refreshToken,
   isAuthenticated: Boolean(initialTokens.accessToken),
   isLoading: Boolean(initialTokens.accessToken),
   error: null,
+
+  refreshMyMenus: async () => {
+    try {
+      const res = await api.get<ApiEnvelope<MyMenusResponse>>('/rbac/my-menus');
+      const menus = res.data.data?.allowed_menus;
+      set({ allowedMenus: Array.isArray(menus) ? menus : null });
+    } catch {
+      set({ allowedMenus: null });
+    }
+  },
 
   setSession: (user, accessToken, refreshToken) => {
     setStoredTokens(accessToken, refreshToken);
@@ -63,8 +77,9 @@ export const useAuthStore = create<AuthState>((set) => ({
         accessToken: data.access_token,
         refreshToken: data.refresh_token,
         isAuthenticated: true,
-        isLoading: false,
       });
+      await get().refreshMyMenus();
+      set({ isLoading: false });
     } catch (err) {
       set({
         isLoading: false,
@@ -104,7 +119,7 @@ export const useAuthStore = create<AuthState>((set) => ({
   fetchProfile: async () => {
     const { accessToken } = getStoredTokens();
     if (!accessToken) {
-      set({ user: null, agent: null, isAuthenticated: false });
+      set({ user: null, agent: null, allowedMenus: null, isAuthenticated: false });
       return;
     }
     set({ isLoading: true });
@@ -116,13 +131,19 @@ export const useAuthStore = create<AuthState>((set) => ({
         agent: user?.agent ?? null,
         accessToken,
         isAuthenticated: Boolean(user),
-        isLoading: false,
       });
+      if (user) {
+        await get().refreshMyMenus();
+      } else {
+        set({ allowedMenus: null });
+      }
+      set({ isLoading: false });
     } catch {
       setStoredTokens(null, null);
       set({
         user: null,
         agent: null,
+        allowedMenus: null,
         accessToken: null,
         refreshToken: null,
         isAuthenticated: false,
@@ -136,6 +157,7 @@ export const useAuthStore = create<AuthState>((set) => ({
     set({
       user: null,
       agent: null,
+      allowedMenus: null,
       accessToken: null,
       refreshToken: null,
       isAuthenticated: false,

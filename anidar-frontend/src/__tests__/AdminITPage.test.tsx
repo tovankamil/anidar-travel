@@ -24,15 +24,15 @@ const mockedApi = vi.mocked(api, true);
 
 const mockTelemetry = {
   cpu_percent: 42.5,
-  cpu_cores: 4,
-  goroutines: 64,
-  memory_process_mb: 128,
-  memory_host_used_mb: 2048,
-  memory_host_total_mb: 8192,
-  memory_host_percent: 25.0,
-  rps: 315,
+  num_cpu: 4,
+  num_goroutines: 64,
+  memory_alloc_mb: 128,
+  host_mem_used_mb: 2048,
+  host_mem_total_mb: 8192,
+  host_mem_percent: 25.0,
+  requests_per_sec: 315,
   total_requests: 125000,
-  blocked_requests: 420,
+  active_blocked_ips: 420,
   ddos_alert: true,
   ddos_message: 'Spike detected from 185.220.101.1',
   traffic_history: [
@@ -40,8 +40,8 @@ const mockTelemetry = {
     { timestamp: '10:01', requests: 315, blocked: 45 },
   ],
   top_ips: [
-    { ip: '185.220.101.1', requests: 950, rps: 120, status: 'warning' },
-    { ip: '103.10.20.30', requests: 40, rps: 2, status: 'normal' },
+    { ip_address: '185.220.101.1', requests_last_10s: 550, requests_last_60s: 950, is_blocked: false },
+    { ip_address: '103.10.20.30', requests_last_10s: 20, requests_last_60s: 40, is_blocked: false },
   ],
 };
 
@@ -49,7 +49,7 @@ const mockWafEvents = [
   {
     id: 'waf-1',
     ip_address: '185.220.101.1',
-    attack_type: 'SQLi',
+    threat_type: 'SQLi',
     severity: 'critical',
     method: 'POST',
     path: '/api/v1/auth/login',
@@ -124,7 +124,15 @@ describe('AdminITPage', () => {
         };
       }
       if (url === '/admin/it/db/tables') {
-        return { data: { success: true, data: ['users', 'umroh_packages'] } };
+        return {
+          data: {
+            success: true,
+            data: [
+              { name: 'users', row_count: 1 },
+              { name: 'umroh_packages', row_count: 4 },
+            ],
+          },
+        };
       }
       if (url.startsWith('/admin/it/db/tables/')) {
         return {

@@ -176,6 +176,7 @@ export const OverviewPage: React.FC = () => {
   const [agentPage, setAgentPage] = useState(1);
 
   const isAdminView = user?.role === 'super_admin' || user?.role === 'finance';
+  const isAdminIt = user?.role === 'admin_it';
   const PAGE_LIMIT = 10;
 
   const fetchAdminHistory = useCallback(async (page: number, search: string) => {
@@ -213,7 +214,7 @@ export const OverviewPage: React.FC = () => {
   }, []);
 
   useEffect(() => {
-    if (!isAdminView) {
+    if (!isAdminView && !isAdminIt) {
       api
         .get<ApiEnvelope<AgentDashboardData>>('/agents/dashboard')
         .then((res) => {
@@ -223,15 +224,16 @@ export const OverviewPage: React.FC = () => {
           // Fallback to store profile if offline/unseeded
         });
     }
-  }, [isAdminView]);
+  }, [isAdminView, isAdminIt]);
 
   useEffect(() => {
+    if (isAdminIt) return;
     if (isAdminView) {
       fetchAdminHistory(adminPage, searchQuery);
     } else {
       fetchAgentHistory(agentPage);
     }
-  }, [isAdminView, adminPage, searchQuery, agentPage, fetchAdminHistory, fetchAgentHistory]);
+  }, [isAdminView, isAdminIt, adminPage, searchQuery, agentPage, fetchAdminHistory, fetchAgentHistory]);
 
   const referralCode = dashboard?.referral_code ?? agent?.referral_code ?? 'ANIDAR-NEW';
   const walletBalance = dashboard?.wallet_balance ?? agent?.wallet_balance ?? 0;
@@ -251,6 +253,39 @@ export const OverviewPage: React.FC = () => {
       setCopied(false);
     }
   };
+
+  if (isAdminIt) {
+    return (
+      <div className="space-y-6">
+        <WorldTimeBanner isEn={isEn} />
+        <section className="veylix-card p-6 sm:p-8">
+          <div className="flex flex-wrap items-center justify-between gap-4">
+            <div>
+              <PastelBadge tone="ice">
+                <ShieldCheck className="h-3.5 w-3.5" />
+                <span>IT Infrastructure • ADMIN_IT</span>
+              </PastelBadge>
+              <h1 className="mt-3 text-2xl font-extrabold tracking-tight text-[#2A261E]">
+                {isEn ? 'IT, WAF & Database Command Center' : 'Pusat Kendali IT, WAF & Database'}
+              </h1>
+              <p className="mt-1 text-sm text-[#6F685A]">
+                {isEn
+                  ? 'Monitor real-time server telemetry, WAF/DDoS threats, user activity logs, and PostgreSQL CRUD.'
+                  : 'Pantau telemetri server real-time, ancaman WAF/DDoS, log aktivitas pengguna, dan CRUD PostgreSQL.'}
+              </p>
+            </div>
+            <Link
+              to="/admin/it"
+              className="inline-flex items-center gap-2 rounded-2xl bg-[#2A261E] px-5 py-3 text-xs font-bold text-[#FDE896] hover:scale-[1.01] transition-transform"
+            >
+              <span>{isEn ? 'Open Admin IT Center' : 'Buka Pusat Admin IT'}</span>
+              <ArrowUpRight className="h-4 w-4" />
+            </Link>
+          </div>
+        </section>
+      </div>
+    );
+  }
 
   if (isAdminView) {
     return (

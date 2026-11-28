@@ -32,6 +32,7 @@ import { formatIDR, ROLE_LABELS } from '../lib/format';
 import type { UserRole } from '../types/api';
 
 interface NavItem {
+  menuKey: string;
   to: string;
   label: string;
   labelEn: string;
@@ -53,6 +54,7 @@ const ROLE_LABELS_EN: Record<string, string> = {
 
 const NAV_ITEMS: NavItem[] = [
   {
+    menuKey: 'dashboard',
     to: '/dashboard',
     label: 'Ringkasan',
     labelEn: 'Overview',
@@ -61,38 +63,47 @@ const NAV_ITEMS: NavItem[] = [
     icon: LayoutDashboard,
   },
   {
+    menuKey: 'packages',
     to: '/packages',
     label: 'Paket Umroh',
     labelEn: 'Umrah Packages',
     shortLabel: 'Paket',
     shortLabelEn: 'Packages',
     icon: Plane,
+    roles: ['agent', 'jamaah'],
   },
   {
+    menuKey: 'payment',
     to: '/payment',
     label: 'Pembayaran DP',
     labelEn: 'DP Payment',
     shortLabel: 'Bayar DP',
     shortLabelEn: 'Pay DP',
     icon: CreditCard,
+    roles: ['agent', 'jamaah'],
   },
   {
+    menuKey: 'disbursement',
     to: '/disbursement',
     label: 'Pencairan & Tabungan',
     labelEn: 'Disbursement & Savings',
     shortLabel: 'Dompet',
     shortLabelEn: 'Wallet',
     icon: Wallet,
+    roles: ['agent', 'jamaah'],
   },
   {
+    menuKey: 'voice_doa',
     to: '/voice-doa',
     label: "Voice Doa Ka'bah",
     labelEn: "Ka'bah Voice Dua",
     shortLabel: 'Voice Doa',
     shortLabelEn: 'Voice Dua',
     icon: Volume2,
+    roles: ['agent', 'jamaah'],
   },
   {
+    menuKey: 'passport_ocr',
     to: '/passport-ocr',
     label: 'AI OCR Paspor',
     labelEn: 'AI Passport OCR',
@@ -102,14 +113,17 @@ const NAV_ITEMS: NavItem[] = [
     hidden: true,
   },
   {
+    menuKey: 'shop',
     to: '/shop',
     label: 'Toko Ibadah',
     labelEn: 'Worship Shop',
     shortLabel: 'Toko',
     shortLabelEn: 'Shop',
     icon: ShoppingBag,
+    roles: ['agent', 'jamaah'],
   },
   {
+    menuKey: 'profile',
     to: '/profile',
     label: 'Profil & Keamanan',
     labelEn: 'Profile & Security',
@@ -118,6 +132,7 @@ const NAV_ITEMS: NavItem[] = [
     icon: UserCog,
   },
   {
+    menuKey: 'admin_finance',
     to: '/admin/finance',
     label: 'Approval Finance',
     labelEn: 'Finance Approval',
@@ -127,6 +142,7 @@ const NAV_ITEMS: NavItem[] = [
     roles: ['super_admin', 'finance'],
   },
   {
+    menuKey: 'admin_logistics',
     to: '/admin/logistics',
     label: 'Logistik Pengiriman',
     labelEn: 'Shipping Logistics',
@@ -136,6 +152,7 @@ const NAV_ITEMS: NavItem[] = [
     roles: ['logistics', 'super_admin'],
   },
   {
+    menuKey: 'admin_genealogy',
     to: '/admin/genealogy',
     label: 'Genealogi & Ka\'bah',
     labelEn: 'Genealogy & Ka\'bah',
@@ -145,6 +162,7 @@ const NAV_ITEMS: NavItem[] = [
     roles: ['super_admin'],
   },
   {
+    menuKey: 'admin_fraud',
     to: '/admin/fraud',
     label: 'Fraud Control',
     labelEn: 'Fraud Control',
@@ -154,6 +172,7 @@ const NAV_ITEMS: NavItem[] = [
     roles: ['super_admin'],
   },
   {
+    menuKey: 'admin_it',
     to: '/admin/it',
     label: 'IT, WAF & Database',
     labelEn: 'IT, WAF & Database',
@@ -163,6 +182,7 @@ const NAV_ITEMS: NavItem[] = [
     roles: ['admin_it', 'super_admin'],
   },
   {
+    menuKey: 'admin_notifications',
     to: '/admin/notifications',
     label: 'Log Notifikasi',
     labelEn: 'Notification Logs',
@@ -179,7 +199,7 @@ interface BeforeInstallPromptEvent extends Event {
 }
 
 export const VeylixLayout: React.FC = () => {
-  const { user, agent, logout } = useAuthStore();
+  const { user, agent, allowedMenus, logout } = useAuthStore();
   const { locale, toggleLocale } = useLangStore();
   const navigate = useNavigate();
   const location = useLocation();
@@ -211,9 +231,13 @@ export const VeylixLayout: React.FC = () => {
   };
 
   const role = user?.role ?? 'jamaah';
-  const visibleNav = NAV_ITEMS.filter(
-    (item) => !item.hidden && (!item.roles || item.roles.includes(role))
-  );
+  const visibleNav = NAV_ITEMS.filter((item) => {
+    if (item.hidden) return false;
+    if (Array.isArray(allowedMenus)) {
+      return allowedMenus.includes(item.menuKey);
+    }
+    return !item.roles || item.roles.includes(role);
+  });
 
   const handleLogout = () => {
     logout();

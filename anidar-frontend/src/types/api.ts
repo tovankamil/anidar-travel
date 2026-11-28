@@ -528,40 +528,63 @@ export interface TrafficHistoryPoint {
 }
 
 export interface TopIPItem {
-  ip: string;
-  requests: number;
+  ip_address: string;
+  requests_last_10s: number;
+  requests_last_60s: number;
+  is_blocked: boolean;
+  // Optional legacy aliases for backwards compatibility
+  ip?: string;
+  requests?: number;
   rps?: number;
-  status: 'normal' | 'warning' | 'blocked' | string;
+  status?: 'normal' | 'warning' | 'blocked' | string;
   country?: string;
   last_seen?: string;
 }
 
 export interface ServerTelemetry {
   cpu_percent: number;
-  cpu_cores?: number;
-  goroutines: number;
-  memory_process_mb: number;
-  memory_host_used_mb: number;
-  memory_host_total_mb: number;
-  memory_host_percent: number;
-  rps: number;
+  num_cpu?: number;
+  num_goroutines?: number;
+  memory_alloc_mb?: number;
+  memory_sys_mb?: number;
+  host_mem_total_mb?: number;
+  host_mem_used_mb?: number;
+  host_mem_percent?: number;
+  requests_per_sec?: number;
   total_requests: number;
-  blocked_requests: number;
+  total_client_errors?: number;
+  total_server_errors?: number;
+  active_blocked_ips?: number;
+  total_waf_events?: number;
+  db_open_conns?: number;
+  db_in_use_conns?: number;
+  db_idle_conns?: number;
   uptime_seconds?: number;
   ddos_alert: boolean;
   ddos_message?: string;
   traffic_history: TrafficHistoryPoint[];
   top_ips: TopIPItem[];
   updated_at?: string;
+  // Optional legacy aliases
+  cpu_cores?: number;
+  goroutines?: number;
+  memory_process_mb?: number;
+  memory_host_used_mb?: number;
+  memory_host_total_mb?: number;
+  memory_host_percent?: number;
+  rps?: number;
+  blocked_requests?: number;
 }
 
 export interface WafEvent {
   id: string;
   ip_address: string;
-  attack_type: 'SQLi' | 'XSS' | 'PATH_TRAVERSAL' | 'DDOS_FLOOD' | string;
+  threat_type?: 'SQLi' | 'XSS' | 'PATH_TRAVERSAL' | 'DDOS_FLOOD' | string;
+  attack_type?: 'SQLi' | 'XSS' | 'PATH_TRAVERSAL' | 'DDOS_FLOOD' | string;
   severity: 'critical' | 'high' | 'medium' | 'low' | string;
   method?: string;
   path: string;
+  payload_snippet?: string;
   payload?: string;
   action_taken?: string;
   blocked?: boolean;
@@ -600,4 +623,28 @@ export interface DBTableRowsResponse {
   total: number;
   page: number;
   limit: number;
+}
+
+export interface MyMenusResponse {
+  role: UserRole;
+  allowed_menus: string[];
+}
+
+export interface RBACMenuDefinition {
+  key: string;
+  label: string;
+  label_en: string;
+  group: 'mitra' | 'admin' | 'general';
+}
+
+export interface RBACRoleDefinition {
+  key: UserRole;
+  label: string;
+  label_en: string;
+}
+
+export interface RBACMatrixResponse {
+  roles: RBACRoleDefinition[];
+  menus: RBACMenuDefinition[];
+  permissions: Record<string, Record<string, boolean>>;
 }
