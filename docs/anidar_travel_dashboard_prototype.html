@@ -1,0 +1,2808 @@
+<!DOCTYPE html>
+<html lang="id">
+
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Anidar Travel — Smart Umroh Ecosystem (Veylix Warm Champagne Edition)</title>
+    <!-- Google Fonts: Plus Jakarta Sans & Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link
+        href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Amiri:wght@400;700&display=swap"
+        rel="stylesheet">
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['"Plus Jakarta Sans"', 'Inter', 'system-ui', 'sans-serif'],
+                        arabic: ['"Amiri"', 'serif'],
+                    },
+                    colors: {
+                        champagne: {
+                            bg: '#EFECE3',
+                            sidebar: '#EAE4D6',
+                            card: '#FBF9F4',
+                            border: '#E4DEC9',
+                            active: '#FDE896',
+                            gold: '#EAB938',
+                            emerald: '#0F766E',
+                        }
+                    },
+                    boxShadow: {
+                        'veylix': '0 4px 20px -2px rgba(120, 108, 82, 0.06), inset 0 1px 0 0 rgba(255, 255, 255, 0.9)',
+                        'pill': '0 2px 10px -1px rgba(120, 108, 82, 0.05), inset 0 1px 0 0 rgba(255, 255, 255, 0.85)',
+                        'hover': '0 8px 30px -4px rgba(120, 108, 82, 0.12), inset 0 1px 0 0 rgba(255, 255, 255, 0.95)',
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body {
+            background-color: #EFECE3;
+            color: #2A2824;
+            font-family: 'Plus Jakarta Sans', Inter, sans-serif;
+        }
+
+        /* Custom scrollbar warm champagne */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+
+        ::-webkit-scrollbar-track {
+            background: #EFECE3;
+        }
+
+        ::-webkit-scrollbar-thumb {
+            background: #D6CEBC;
+            border-radius: 9999px;
+        }
+
+        ::-webkit-scrollbar-thumb:hover {
+            background: #C2B8A3;
+        }
+
+        .pastel-mint {
+            background: linear-gradient(90deg, #E3F3EA 0%, #EDF7F1 100%);
+        }
+
+        .pastel-ice {
+            background: linear-gradient(90deg, #E5EFF8 0%, #EFF5FB 100%);
+        }
+
+        .pastel-lavender {
+            background: linear-gradient(90deg, #ECE8F6 0%, #F4F1FA 100%);
+        }
+
+        .pastel-peach {
+            background: linear-gradient(90deg, #F7EAE2 0%, #FBF2EC 100%);
+        }
+
+        .pastel-amber {
+            background: linear-gradient(90deg, #F9EFC7 0%, #FCF6DF 100%);
+        }
+
+        /* Isometric pulse animations */
+        @keyframes floatSlow {
+            0%, 100% { transform: translateY(0px); }
+            50% { transform: translateY(-4px); }
+        }
+        .animate-float {
+            animation: floatSlow 4s ease-in-out infinite;
+        }
+
+        @keyframes conveyorMove {
+            0% { stroke-dashoffset: 0; }
+            100% { stroke-dashoffset: 40; }
+        }
+        .conveyor-belt {
+            stroke-dasharray: 6 4;
+            animation: conveyorMove 2s linear infinite;
+        }
+    </style>
+</head>
+
+<body class="min-h-screen antialiased selection:bg-amber-300 selection:text-stone-900">
+
+    <!-- Toast Notification Container -->
+    <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+    <!-- Mobile Backdrop -->
+    <div id="sidebar-backdrop" onclick="toggleMobileSidebar()"
+        class="fixed inset-0 z-40 hidden bg-stone-900/30 backdrop-blur-xs lg:hidden"></div>
+
+    <div class="flex min-h-screen w-full p-2.5 sm:p-3 lg:p-3.5 gap-3 lg:gap-3.5">
+
+        <!-- FLOATING ROUNDED SIDEBAR (VEYLIX DETACHED CARD STYLE) -->
+        <aside id="sidebar"
+            class="fixed inset-y-2.5 left-2.5 sm:inset-y-3 sm:left-3 z-50 flex w-64 -translate-x-[115%] flex-col rounded-[24px] border border-[#E2DAC8] bg-[#EAE4D6] shadow-veylix transition-transform duration-300 ease-in-out lg:static lg:translate-x-0 shrink-0">
+
+            <!-- Collapse Toggle Button (Floating Right Edge) -->
+            <button onclick="showToast('Sidebar tetap terkunci dalam mode navigasi penuh', 'info')"
+                class="hidden lg:flex absolute -right-3 top-9 h-6 w-6 items-center justify-center rounded-full border border-[#DFD7C5] bg-[#FBF9F4] text-stone-500 shadow-xs hover:text-stone-800 transition"
+                title="Toggle Sidebar">
+                <i data-lucide="chevron-left" class="h-3.5 w-3.5"></i>
+            </button>
+
+            <!-- Brand Logo Header: Golden Emblem Anidar Travel -->
+            <div class="flex flex-col items-center pt-6 pb-4 px-4 text-center relative">
+                <button onclick="toggleMobileSidebar()"
+                    class="absolute right-4 top-4 rounded-full p-1.5 text-stone-500 hover:bg-stone-200/60 lg:hidden">
+                    <i data-lucide="x" class="h-4 w-4"></i>
+                </button>
+                <!-- Golden Ka'bah & Umroh Logistics Emblem -->
+                <div class="relative flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-b from-[#FCE076] via-[#F5C842] to-[#EAB938] text-stone-900 shadow-sm border border-amber-200/80">
+                    <i data-lucide="compass" class="h-6 w-6 stroke-[2.2] text-stone-900"></i>
+                    <span class="absolute -top-1 -right-1 flex h-4 w-4 items-center justify-center rounded-full bg-emerald-600 text-[9px] font-black text-white">✓</span>
+                </div>
+                <h1 class="mt-2.5 text-lg font-extrabold tracking-tight text-stone-900">Anidar Travel</h1>
+                <p class="text-[11px] font-medium text-stone-500">Smart Umroh Ecosystem</p>
+                <div class="mt-2 inline-flex items-center gap-1.5 rounded-full border border-amber-300/60 bg-amber-100/70 px-2.5 py-0.5 text-[10px] font-semibold text-amber-800">
+                    <span class="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
+                    Zero-Deficit Certified
+                </div>
+            </div>
+
+            <!-- Navigation Groups -->
+            <div class="flex-1 overflow-y-auto px-3.5 pb-6 space-y-4 text-stone-700">
+
+                <!-- Group: Operate (Utama) -->
+                <div>
+                    <p class="px-3 mb-1.5 text-[10px] font-bold uppercase tracking-wider text-stone-400">Operate</p>
+                    <nav class="space-y-1">
+                        <button onclick="switchView('executive')" id="nav-btn-executive"
+                            class="nav-item flex w-full items-center justify-between rounded-xl px-3 py-2 text-[12px] font-medium text-stone-600 hover:bg-white/40 hover:text-stone-900 transition">
+                            <span class="flex items-center gap-2.5">
+                                <span class="h-2 w-1 rounded-full bg-amber-600"></span>
+                                <i data-lucide="layout-dashboard" class="h-4 w-4 text-stone-800"></i>
+                                <span>Executive Hero</span>
+                            </span>
+                            <span class="rounded-md bg-amber-400/30 px-1.5 py-0.5 text-[10px] font-bold text-amber-900">Scr 2</span>
+                        </button>
+                        <button onclick="switchView('orders')" id="nav-btn-orders"
+                            class="nav-item flex w-full items-center justify-between rounded-xl bg-gradient-to-r from-[#FDE996] to-[#FAF0C8] px-3 py-2 text-[12px] font-bold text-stone-900 shadow-xs border border-amber-300/50">
+                            <span class="flex items-center gap-2.5">
+                                <span class="h-2 w-1 rounded-full bg-transparent"></span>
+                                <i data-lucide="clipboard-list" class="h-4 w-4 text-stone-500"></i>
+                                <span>Order & Logistik</span>
+                            </span>
+                            <span class="rounded-md bg-stone-200/60 px-1.5 py-0.5 text-[10px] font-semibold text-stone-600">Scr 1</span>
+                        </button>
+                        <button onclick="switchView('finance')" id="nav-btn-finance"
+                            class="nav-item flex w-full items-center justify-between rounded-xl px-3 py-2 text-[13px] font-medium text-stone-600 hover:bg-white/40 hover:text-stone-900 transition">
+                            <span class="flex items-center gap-2.5">
+                                <span class="h-2 w-1 rounded-full bg-transparent"></span>
+                                <i data-lucide="scan-search" class="h-4 w-4 text-stone-500"></i>
+                                <span>Verifikasi Struk</span>
+                            </span>
+                            <span class="rounded-full bg-rose-100 text-rose-700 px-1.5 py-0.2 text-[10px] font-bold">3 antri</span>
+                        </button>
+                        <button onclick="switchView('genealogy')" id="nav-btn-genealogy"
+                            class="nav-item flex w-full items-center justify-between rounded-xl px-3 py-2 text-[13px] font-medium text-stone-600 hover:bg-white/40 hover:text-stone-900 transition">
+                            <span class="flex items-center gap-2.5">
+                                <span class="h-2 w-1 rounded-full bg-transparent"></span>
+                                <i data-lucide="network" class="h-4 w-4 text-stone-500"></i>
+                                <span>Blind Tree HQ</span>
+                            </span>
+                            <i data-lucide="shield-check" class="h-3.5 w-3.5 text-emerald-600"></i>
+                        </button>
+                    </nav>
+                </div>
+
+                <!-- Group: Syariah & Finance -->
+                <div>
+                    <p class="px-3 mb-1.5 text-[10px] font-bold uppercase tracking-wider text-stone-400">Syariah & Finance</p>
+                    <nav class="space-y-1">
+                        <button onclick="switchView('calculator')" id="nav-btn-calculator"
+                            class="nav-item flex w-full items-center justify-between rounded-xl px-3 py-2 text-[13px] font-medium text-stone-600 hover:bg-white/40 hover:text-stone-900 transition">
+                            <span class="flex items-center gap-2.5">
+                                <span class="h-2 w-1 rounded-full bg-transparent"></span>
+                                <i data-lucide="calculator" class="h-4 w-4 text-stone-500"></i>
+                                <span>Kalkulator 5 Pos</span>
+                            </span>
+                            <span class="rounded-md bg-emerald-100 text-emerald-800 px-1.5 py-0.2 text-[9px] font-bold">100% Lock</span>
+                        </button>
+                        <button onclick="openPayoutModal()"
+                            class="nav-item flex w-full items-center justify-between rounded-xl px-3 py-2 text-[13px] font-medium text-stone-600 hover:bg-white/40 hover:text-stone-900 transition">
+                            <span class="flex items-center gap-2.5">
+                                <span class="h-2 w-1 rounded-full bg-transparent"></span>
+                                <i data-lucide="banknote" class="h-4 w-4 text-stone-500"></i>
+                                <span>Payout Ujroh 24/7</span>
+                            </span>
+                            <i data-lucide="lock" class="h-3.5 w-3.5 text-stone-400"></i>
+                        </button>
+                        <button onclick="showToast('Saldo Tabungan Jamaah Terkumpul: Rp 169.800.000', 'info')"
+                            class="nav-item flex w-full items-center justify-between rounded-xl px-3 py-2 text-[13px] font-medium text-stone-600 hover:bg-white/40 hover:text-stone-900 transition">
+                            <span class="flex items-center gap-2.5">
+                                <span class="h-2 w-1 rounded-full bg-transparent"></span>
+                                <i data-lucide="piggy-bank" class="h-4 w-4 text-stone-500"></i>
+                                <span>Tabungan Umroh</span>
+                            </span>
+                            <i data-lucide="chevron-right" class="h-3.5 w-3.5 text-stone-400"></i>
+                        </button>
+                    </nav>
+                </div>
+
+                <!-- Group: Mitra & Mobile Hub -->
+                <div>
+                    <p class="px-3 mb-1.5 text-[10px] font-bold uppercase tracking-wider text-stone-400">Mitra & Mobile</p>
+                    <nav class="space-y-1">
+                        <button onclick="switchView('mobile')" id="nav-btn-mobile"
+                            class="nav-item flex w-full items-center justify-between rounded-xl px-3 py-2 text-[13px] font-medium text-stone-600 hover:bg-white/40 hover:text-stone-900 transition">
+                            <span class="flex items-center gap-2.5">
+                                <span class="h-2 w-1 rounded-full bg-transparent"></span>
+                                <i data-lucide="smartphone" class="h-4 w-4 text-stone-500"></i>
+                                <span>PWA Mobile View</span>
+                            </span>
+                            <span class="rounded-full bg-sky-100 text-sky-700 px-1.5 py-0.2 text-[9px] font-bold">Simulasi</span>
+                        </button>
+                        <button onclick="showToast('Membuka Katalog Starter Kit Koper & Perlengkapan', 'info')"
+                            class="nav-item flex w-full items-center justify-between rounded-xl px-3 py-2 text-[13px] font-medium text-stone-600 hover:bg-white/40 hover:text-stone-900 transition">
+                            <span class="flex items-center gap-2.5">
+                                <span class="h-2 w-1 rounded-full bg-transparent"></span>
+                                <i data-lucide="package" class="h-4 w-4 text-stone-500"></i>
+                                <span>Toko Starter Kit</span>
+                            </span>
+                            <i data-lucide="chevron-right" class="h-3.5 w-3.5 text-stone-400"></i>
+                        </button>
+                        <button onclick="showToast('AI Syiar Assistant: Menyiapkan materi broadcast WA untuk 148 calon jamaah', 'success')"
+                            class="nav-item flex w-full items-center justify-between rounded-xl px-3 py-2 text-[13px] font-medium text-stone-600 hover:bg-white/40 hover:text-stone-900 transition">
+                            <span class="flex items-center gap-2.5">
+                                <span class="h-2 w-1 rounded-full bg-transparent"></span>
+                                <i data-lucide="sparkles" class="h-4 w-4 text-amber-500"></i>
+                                <span>AI Syiar Generator</span>
+                            </span>
+                            <i data-lucide="chevron-right" class="h-3.5 w-3.5 text-stone-400"></i>
+                        </button>
+                    </nav>
+                </div>
+
+            </div>
+
+            <!-- Footer Badge -->
+            <div class="p-3.5 border-t border-[#DFD7C5]">
+                <div class="flex items-center gap-2.5 rounded-xl bg-white/50 p-2 text-xs">
+                    <div class="flex h-7 w-7 items-center justify-center rounded-lg bg-emerald-100 text-emerald-800 font-bold">
+                        99%
+                    </div>
+                    <div class="truncate leading-tight">
+                        <p class="font-bold text-stone-800">Audit Zero-Deficit</p>
+                        <p class="text-[10px] text-stone-500">Real-time Balance</p>
+                    </div>
+                </div>
+            </div>
+        </aside>
+
+        <!-- MAIN WORKSPACE -->
+        <div class="flex flex-1 flex-col min-w-0 space-y-4">
+
+            <!-- TOP FLOATING PILL BAR (VEYLIX AUTHENTIC TOP HEADER) -->
+            <header class="flex flex-wrap items-center justify-between gap-3">
+
+                <!-- Left & Center Pills -->
+                <div class="flex flex-wrap items-center gap-2.5 flex-1">
+                    <!-- Mobile Menu Trigger -->
+                    <button onclick="toggleMobileSidebar()"
+                        class="flex h-11 w-11 items-center justify-center rounded-2xl border border-[#E4DEC9] bg-[#FBF9F4] text-stone-700 shadow-pill lg:hidden">
+                        <i data-lucide="menu" class="h-5 w-5"></i>
+                    </button>
+
+                    <!-- Search Input Pill with ⌘ K -->
+                    <div class="relative flex items-center flex-1 min-w-[220px] max-w-md h-11 rounded-2xl border border-[#E4DEC9] bg-[#FBF9F4] px-3.5 shadow-pill">
+                        <i data-lucide="search" class="h-4 w-4 text-stone-400 mr-2.5 shrink-0"></i>
+                        <input id="global-search" onkeyup="filterTables()" type="text"
+                            placeholder="Cari jamaah, no resi, mitra sponsor, struk..."
+                            class="w-full bg-transparent text-[13px] text-stone-800 placeholder:text-stone-400 focus:outline-none" />
+                        <kbd class="hidden sm:inline-flex items-center gap-0.5 rounded-md border border-stone-200 bg-stone-100/80 px-1.5 py-0.5 text-[10px] font-semibold text-stone-500">⌘ K</kbd>
+                    </div>
+
+                    <!-- Quick Status Metric Pills (Anidar KPI Metrics) -->
+                    <div class="hidden xl:flex items-center h-11 rounded-2xl border border-[#E4DEC9] bg-[#FBF9F4] px-2 shadow-pill divide-x divide-stone-200/70">
+                        <!-- Jamaah Baru Pill -->
+                        <div class="flex items-center gap-2.5 px-3 cursor-pointer hover:bg-stone-50/80 rounded-xl transition" onclick="switchView('orders')">
+                            <span class="flex h-7 w-7 items-center justify-center rounded-lg bg-emerald-100/80 text-emerald-700">
+                                <i data-lucide="user-check" class="h-3.5 w-3.5"></i>
+                            </span>
+                            <div class="leading-tight">
+                                <p class="text-[10px] font-medium text-stone-400">Jamaah Baru</p>
+                                <p class="text-xs font-bold text-stone-800 tabular-nums">148 DP</p>
+                            </div>
+                        </div>
+                        <!-- Verifikasi Struk Pill -->
+                        <div class="flex items-center gap-2.5 px-3 cursor-pointer hover:bg-stone-50/80 rounded-xl transition" onclick="switchView('finance')">
+                            <span class="flex h-7 w-7 items-center justify-center rounded-lg bg-amber-100/80 text-amber-700">
+                                <i data-lucide="receipt" class="h-3.5 w-3.5"></i>
+                            </span>
+                            <div class="leading-tight">
+                                <p class="text-[10px] font-medium text-stone-400">Verifikasi Struk</p>
+                                <p class="text-xs font-bold text-amber-700 tabular-nums">3 Antri</p>
+                            </div>
+                        </div>
+                        <!-- Siap Payout Pill -->
+                        <div class="flex items-center gap-2.5 px-3 cursor-pointer hover:bg-stone-50/80 rounded-xl transition" onclick="openPayoutModal()">
+                            <span class="flex h-7 w-7 items-center justify-center rounded-lg bg-sky-100/80 text-sky-700">
+                                <i data-lucide="wallet" class="h-3.5 w-3.5"></i>
+                            </span>
+                            <div class="leading-tight">
+                                <p class="text-[10px] font-medium text-stone-400">Siap Payout</p>
+                                <p class="text-xs font-bold text-stone-800 tabular-nums">12 Mitra</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Right Utility & Profile Pills -->
+                <div class="flex items-center gap-2.5">
+                    <!-- Date Range + Currency IDR + Bell Pill -->
+                    <div class="flex items-center h-11 rounded-2xl border border-[#E4DEC9] bg-[#FBF9F4] px-2.5 shadow-pill gap-2">
+                        <button onclick="cycleDateRange()"
+                            class="flex items-center gap-2 rounded-xl px-2 py-1 text-xs font-medium text-stone-700 hover:bg-stone-100/80 transition">
+                            <i data-lucide="calendar" class="h-3.5 w-3.5 text-stone-500"></i>
+                            <span id="date-range-label">Bulan Ini (Nov 2026)</span>
+                            <i data-lucide="chevron-down" class="h-3.5 w-3.5 text-stone-400"></i>
+                        </button>
+                        <div class="h-5 w-px bg-stone-200/80"></div>
+                        <!-- IDR Flag / Currency Chip -->
+                        <button onclick="showToast('Mata Uang Sistem: Rupiah (IDR) Syariah Multi-Gateway', 'info')"
+                            class="flex items-center gap-1 rounded-lg px-1.5 py-1 text-xs font-bold text-emerald-800 hover:bg-stone-100 transition"
+                            title="Mata Uang Sistem">
+                            <span class="text-xs">🇮🇩</span>
+                            <span>IDR</span>
+                        </button>
+                        <!-- Bell Notification -->
+                        <button onclick="showToast('Notifikasi: 3 Struk ATM menunggu approval Finance', 'info')"
+                            class="relative flex h-7 w-7 items-center justify-center rounded-lg text-stone-600 hover:bg-stone-100 transition">
+                            <i data-lucide="bell" class="h-4 w-4"></i>
+                            <span class="absolute right-1 top-1 h-2 w-2 rounded-full bg-amber-500"></span>
+                        </button>
+                    </div>
+
+                    <!-- User Profile Pill -->
+                    <button onclick="showToast('Login sebagai: H. Ahmad Fauzi (General Manager - Admin HQ)', 'info')"
+                        class="flex items-center gap-2.5 h-11 rounded-2xl border border-[#E4DEC9] bg-[#FBF9F4] pl-2 pr-3.5 shadow-pill hover:bg-white transition">
+                        <span class="flex h-7 w-7 items-center justify-center rounded-full bg-[#FDE488] text-xs font-black text-stone-800 border border-amber-300">AF</span>
+                        <div class="hidden sm:block text-left leading-tight">
+                            <p class="text-xs font-bold text-stone-800">H. Ahmad Fauzi</p>
+                            <p class="text-[10px] font-medium text-emerald-700">General Manager HQ</p>
+                        </div>
+                        <i data-lucide="chevron-down" class="h-3.5 w-3.5 text-stone-400 hidden sm:block"></i>
+                    </button>
+                </div>
+            </header>
+
+            <!-- INTERACTIVE QUICK VIEW SWITCHER TABS (PILL STRIP) -->
+            <div class="flex items-center gap-1.5 overflow-x-auto pb-0.5 text-xs font-semibold">
+                <span class="text-stone-400 text-[10.5px] uppercase tracking-wider px-2 font-bold shrink-0">Pilihan Tampilan:</span>
+                <button onclick="switchView('orders')" id="tab-orders"
+                    class="view-tab-btn flex items-center gap-1.5 rounded-xl bg-amber-300/80 text-stone-900 px-3 py-1.5 border border-amber-400/80 shadow-xs font-bold text-[11.5px]">
+                    <i data-lucide="table" class="h-3.5 w-3.5"></i>
+                    <span>1. Order & Logistics Grid (Scr 1)</span>
+                </button>
+                <button onclick="switchView('executive')" id="tab-executive"
+                    class="view-tab-btn flex items-center gap-1.5 rounded-xl bg-[#FBF9F4] text-stone-600 px-3 py-1.5 border border-[#E4DEC9] hover:bg-white shadow-xs text-[11.5px]">
+                    <i data-lucide="sparkles" class="h-3.5 w-3.5"></i>
+                    <span>2. Executive Hero (Scr 2)</span>
+                </button>
+                <button onclick="switchView('finance')" id="tab-finance"
+                    class="view-tab-btn flex items-center gap-1.5 rounded-xl bg-[#FBF9F4] text-stone-600 px-3.5 py-1.5 border border-[#E4DEC9] hover:bg-white shadow-xs">
+                    <i data-lucide="zoom-in" class="h-3.5 w-3.5"></i>
+                    <span>3. Audit Struk ATM</span>
+                </button>
+                <button onclick="switchView('genealogy')" id="tab-genealogy"
+                    class="view-tab-btn flex items-center gap-1.5 rounded-xl bg-[#FBF9F4] text-stone-600 px-3.5 py-1.5 border border-[#E4DEC9] hover:bg-white shadow-xs">
+                    <i data-lucide="git-fork" class="h-3.5 w-3.5"></i>
+                    <span>4. Genealogy Blind Tree</span>
+                </button>
+                <button onclick="switchView('calculator')" id="tab-calculator"
+                    class="view-tab-btn flex items-center gap-1.5 rounded-xl bg-[#FBF9F4] text-stone-600 px-3.5 py-1.5 border border-[#E4DEC9] hover:bg-white shadow-xs">
+                    <i data-lucide="pie-chart" class="h-3.5 w-3.5"></i>
+                    <span>5. Kalkulator 5 Pos Zero-Deficit</span>
+                </button>
+                <button onclick="switchView('mobile')" id="tab-mobile"
+                    class="view-tab-btn flex items-center gap-1.5 rounded-xl bg-[#FBF9F4] text-stone-600 px-3.5 py-1.5 border border-[#E4DEC9] hover:bg-white shadow-xs">
+                    <i data-lucide="smartphone" class="h-3.5 w-3.5"></i>
+                    <span>6. PWA Mobile View</span>
+                </button>
+            </div>
+
+            <!-- =================================================================== -->
+            <!-- VIEW 1: EXECUTIVE DASHBOARD HERO (SCREENSHOT 2 VEYLIX ADAPTATION)   -->
+            <!-- =================================================================== -->
+            <main id="view-executive" class="hidden space-y-3.5">
+
+                <!-- TOP ROW: TOTAL SALES (GMV) | 3D ISOMETRIC ROOM | ORDER FULFILLMENT -->
+                <div class="grid grid-cols-1 gap-4 lg:grid-cols-12 items-stretch">
+
+                    <!-- LEFT COLUMN (3.5 cols on large): Total Sales (GMV) & Revenue Trend -->
+                    <div class="lg:col-span-4 flex flex-col gap-4">
+
+                        <!-- Card 1: Total DP Sales (GMV) -->
+                        <div class="rounded-[24px] border border-[#E4DEC9] bg-[#FBF9F4] p-5 shadow-veylix flex flex-col justify-between">
+                            <div>
+                                <div class="flex items-center justify-between mb-2">
+                                    <div class="flex items-center gap-2">
+                                        <span class="flex h-8 w-8 items-center justify-center rounded-xl bg-[#FDE488] text-stone-900 border border-amber-300">
+                                            <i data-lucide="shopping-cart" class="h-4 w-4"></i>
+                                        </span>
+                                        <span class="text-xs font-bold text-stone-800">Total DP Jamaah (GMV)</span>
+                                    </div>
+                                    <i data-lucide="trending-up" class="h-4 w-4 text-emerald-600"></i>
+                                </div>
+
+                                <div class="flex items-end justify-between mt-2">
+                                    <div>
+                                        <div class="text-2xl sm:text-3xl font-extrabold text-stone-900 tracking-tight">Rp 148.000.000</div>
+                                        <p class="mt-1 flex items-center gap-1 text-xs font-bold text-emerald-600">
+                                            <i data-lucide="arrow-up-right" class="h-3.5 w-3.5"></i>
+                                            <span>+14.2%</span>
+                                            <span class="text-stone-400 font-medium">vs bulan lalu</span>
+                                        </p>
+                                    </div>
+                                    <!-- Sparkline bar chart mockup in amber -->
+                                    <div class="flex items-end gap-1 h-10 pb-1">
+                                        <div class="w-1.5 bg-amber-200 rounded-t h-4"></div>
+                                        <div class="w-1.5 bg-amber-300 rounded-t h-6"></div>
+                                        <div class="w-1.5 bg-amber-300 rounded-t h-5"></div>
+                                        <div class="w-1.5 bg-amber-400 rounded-t h-7"></div>
+                                        <div class="w-1.5 bg-amber-400 rounded-t h-8"></div>
+                                        <div class="w-1.5 bg-amber-500 rounded-t h-10"></div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- 3 Mini Sub-metrics -->
+                            <div class="mt-4 pt-3 border-t border-stone-200/70 grid grid-cols-3 gap-2 text-center">
+                                <div>
+                                    <p class="text-[10px] font-medium text-stone-400">Total Jamaah</p>
+                                    <p class="text-xs font-bold text-stone-800 tabular-nums">148 Orang</p>
+                                </div>
+                                <div class="border-x border-stone-200/70">
+                                    <p class="text-[10px] font-medium text-stone-400">Verifikasi</p>
+                                    <p class="text-xs font-bold text-emerald-700 tabular-nums">98.6%</p>
+                                </div>
+                                <div>
+                                    <p class="text-[10px] font-medium text-stone-400">Flat DP</p>
+                                    <p class="text-xs font-bold text-stone-800 tabular-nums">Rp 1 Jt</p>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Card 2: Revenue Trend (Dual Smooth Spline Curve) -->
+                        <div class="rounded-[24px] border border-[#E4DEC9] bg-[#FBF9F4] p-5 shadow-veylix flex-1 flex flex-col justify-between">
+                            <div class="flex items-center justify-between mb-3">
+                                <div>
+                                    <h3 class="text-sm font-bold text-stone-800">Tren Pendaftaran DP</h3>
+                                    <p class="text-[11px] text-stone-500">Perbandingan target vs realisasi DP masuk</p>
+                                </div>
+                                <div class="flex items-center gap-3 text-[11px]">
+                                    <span class="flex items-center gap-1 text-stone-700 font-semibold">
+                                        <span class="h-2 w-2 rounded-full bg-amber-500"></span> Realisasi
+                                    </span>
+                                    <span class="flex items-center gap-1 text-stone-400">
+                                        <span class="h-2 w-2 rounded-full bg-stone-300"></span> Target
+                                    </span>
+                                </div>
+                            </div>
+
+                            <div class="relative h-36 w-full">
+                                <canvas id="revenueSplineChart"></canvas>
+                            </div>
+
+                            <div class="flex items-center justify-between pt-2 border-t border-stone-200/70 text-[11px] text-stone-500">
+                                <span>Puncak Pendaftaran: <strong>25 Nov (32 Jamaah)</strong></span>
+                                <span class="text-emerald-700 font-bold">Target Terlampaui</span>
+                            </div>
+                        </div>
+
+                    </div>
+
+                    <!-- CENTER COLUMN (5 cols): 3D ISOMETRIC KA'BAH & UMROH LOGISTICS HUB -->
+                    <div class="lg:col-span-5 rounded-[24px] border border-[#E4DEC9] bg-[#FBF9F4] p-5 shadow-veylix flex flex-col justify-between relative overflow-hidden">
+
+                        <!-- Greeting Header Pills -->
+                        <div class="flex flex-wrap items-center justify-between gap-2 z-10">
+                            <div class="flex items-center gap-2 rounded-2xl bg-amber-100/70 border border-amber-200/80 px-3 py-1.5 text-xs text-stone-800">
+                                <span class="text-sm">☀️</span>
+                                <div>
+                                    <p class="font-bold text-stone-800">Ahlan wa Sahlan, H. Ahmad</p>
+                                    <p class="text-[10px] text-stone-500">Ekosistem Umroh Anidar Berjalan Harmonis</p>
+                                </div>
+                            </div>
+                            <div class="flex items-center gap-2 rounded-2xl bg-emerald-50 border border-emerald-200/80 px-3 py-1.5 text-xs text-emerald-800">
+                                <i data-lucide="check-circle-2" class="h-3.5 w-3.5 text-emerald-600"></i>
+                                <div>
+                                    <p class="font-bold text-emerald-900">Kesehatan Sistem: 100%</p>
+                                    <p class="text-[10px] text-emerald-700">Audit Zero-Deficit Valid</p>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- 3D ISOMETRIC ILLUSTRATION (Ka'bah Al-Mukarramah & Anidar Logistics Hub) -->
+                        <div class="relative my-4 flex items-center justify-center min-h-[260px] py-2">
+                            <!-- Background Aura Glow -->
+                            <div class="absolute inset-0 bg-gradient-to-b from-amber-100/40 via-transparent to-emerald-50/30 rounded-3xl pointer-events-none"></div>
+
+                            <!-- SVG 3D Isometric Scene -->
+                            <svg viewBox="0 0 520 320" class="w-full max-w-[460px] h-auto drop-shadow-md select-none">
+                                <defs>
+                                    <!-- Ka'bah Gradients -->
+                                    <linearGradient id="kabahTop" x1="0%" y1="0%" x2="100%" y2="100%">
+                                        <stop offset="0%" stop-color="#3D3B39" />
+                                        <stop offset="100%" stop-color="#1F1E1D" />
+                                    </linearGradient>
+                                    <linearGradient id="kabahLeft" x1="0%" y1="0%" x2="100%" y2="100%">
+                                        <stop offset="0%" stop-color="#262423" />
+                                        <stop offset="100%" stop-color="#141312" />
+                                    </linearGradient>
+                                    <linearGradient id="kabahRight" x1="0%" y1="0%" x2="100%" y2="100%">
+                                        <stop offset="0%" stop-color="#353331" />
+                                        <stop offset="100%" stop-color="#1C1B1A" />
+                                    </linearGradient>
+                                    <linearGradient id="goldHizam" x1="0%" y1="0%" x2="100%" y2="0%">
+                                        <stop offset="0%" stop-color="#FFE885" />
+                                        <stop offset="50%" stop-color="#F5C842" />
+                                        <stop offset="100%" stop-color="#D49B1E" />
+                                    </linearGradient>
+                                    <linearGradient id="marbleFloor" x1="0%" y1="0%" x2="100%" y2="100%">
+                                        <stop offset="0%" stop-color="#FBF8F1" />
+                                        <stop offset="100%" stop-color="#EDE6D6" />
+                                    </linearGradient>
+                                    <!-- Warehouse Rack Gradients -->
+                                    <linearGradient id="boxGradient" x1="0%" y1="0%" x2="100%" y2="100%">
+                                        <stop offset="0%" stop-color="#E5BE82" />
+                                        <stop offset="100%" stop-color="#C69956" />
+                                    </linearGradient>
+                                    <linearGradient id="suitcaseGold" x1="0%" y1="0%" x2="100%" y2="100%">
+                                        <stop offset="0%" stop-color="#FCE588" />
+                                        <stop offset="100%" stop-color="#D99B26" />
+                                    </linearGradient>
+                                </defs>
+
+                                <!-- Isometric Floor / Mataf White Marble Platform -->
+                                <polygon points="260,35 490,145 260,285 30,145" fill="url(#marbleFloor)" stroke="#D8CEBC" stroke-width="2" />
+                                <polygon points="260,285 490,145 490,158 260,298" fill="#D3C7B3" />
+                                <polygon points="260,285 30,145 30,158 260,298" fill="#C2B49D" />
+
+                                <!-- Circular Tawaf Track Rings (Light subtle gold) -->
+                                <ellipse cx="260" cy="155" rx="190" ry="95" fill="none" stroke="#E2DAC6" stroke-width="1.5" stroke-dasharray="4 4" />
+                                <ellipse cx="260" cy="155" rx="140" ry="70" fill="none" stroke="#E2DAC6" stroke-width="1.5" />
+
+                                <!-- LEFT SIDE: ANIDAR UMROH LOGISTICS RACK & CONVEYOR -->
+                                <!-- Logistics Shelves Rack Left -->
+                                <g transform="translate(45, 70)">
+                                    <!-- Vertical Posts -->
+                                    <line x1="20" y1="20" x2="20" y2="100" stroke="#8C8275" stroke-width="3" />
+                                    <line x1="70" y1="45" x2="70" y2="125" stroke="#8C8275" stroke-width="3" />
+                                    <line x1="20" y1="60" x2="70" y2="85" stroke="#B8AC99" stroke-width="2" />
+                                    <line x1="20" y1="100" x2="70" y2="125" stroke="#B8AC99" stroke-width="2" />
+
+                                    <!-- Stacked Anidar Exclusive Koper & Boxes on Shelf -->
+                                    <!-- Top Box -->
+                                    <polygon points="40,25 60,35 40,45 20,35" fill="#FCE588" stroke="#D49B1E" stroke-width="0.8" />
+                                    <polygon points="20,35 40,45 40,60 20,50" fill="#EAB938" stroke="#D49B1E" stroke-width="0.8" />
+                                    <polygon points="40,45 60,35 60,50 40,60" fill="#C9941C" stroke="#D49B1E" stroke-width="0.8" />
+
+                                    <!-- Suitcase 24 Inch -->
+                                    <polygon points="45,65 65,75 45,85 25,75" fill="#0F766E" stroke="#115E59" stroke-width="0.8" />
+                                    <polygon points="25,75 45,85 45,100 25,90" fill="#0D635C" stroke="#115E59" stroke-width="0.8" />
+                                    <polygon points="45,85 65,75 65,90 45,100" fill="#084C47" stroke="#115E59" stroke-width="0.8" />
+                                </g>
+
+                                <!-- Isometric Conveyor Belt leading toward center -->
+                                <g>
+                                    <polygon points="90,195 190,145 210,155 110,205" fill="#756D63" stroke="#544E47" stroke-width="1.5" />
+                                    <!-- Animated conveyor path -->
+                                    <line x1="95" y1="200" x2="205" y2="150" stroke="#FDE488" stroke-width="2.5" class="conveyor-belt" />
+
+                                    <!-- Koper Moving On Conveyor -->
+                                    <g transform="translate(130, 155)" class="animate-float">
+                                        <polygon points="20,10 35,17 20,24 5,17" fill="url(#suitcaseGold)" stroke="#B37D12" stroke-width="1" />
+                                        <polygon points="5,17 20,24 20,38 5,31" fill="#C9941C" stroke="#B37D12" stroke-width="1" />
+                                        <polygon points="20,24 35,17 35,31 20,38" fill="#A8770F" stroke="#B37D12" stroke-width="1" />
+                                        <!-- Anidar Tag -->
+                                        <circle cx="20" cy="24" r="2.5" fill="#0F766E" />
+                                    </g>
+                                </g>
+
+                                <!-- CENTER: SACRED KA'BAH AL-MUKARRAMAH (3D ISOMETRIC) -->
+                                <g id="isometric-kabah" transform="translate(210, 50)" class="cursor-pointer" onclick="showToast('Ka\'bah Al-Mukarramah — Kiblat Umat Islam & Pusat Barakah Ekosistem Anidar', 'success')">
+                                    <!-- Shadow beneath Ka'bah -->
+                                    <polygon points="50,145 105,172 50,200 -5,172" fill="#BAAF9A" opacity="0.6" />
+
+                                    <!-- Ka'bah Top Roof -->
+                                    <polygon points="50,40 100,65 50,90 0,65" fill="url(#kabahTop)" stroke="#1F1E1D" stroke-width="1.5" />
+                                    <!-- Marble Shadirwan Base (White border around bottom) -->
+                                    <polygon points="0,155 50,180 50,185 0,160" fill="#FBF8F1" stroke="#D1C7B4" stroke-width="1" />
+                                    <polygon points="50,180 100,155 100,160 50,185" fill="#E6DFC8" stroke="#D1C7B4" stroke-width="1" />
+
+                                    <!-- Left Wall (Kiswah Hitam) -->
+                                    <polygon points="0,65 50,90 50,180 0,155" fill="url(#kabahLeft)" stroke="#1F1E1D" stroke-width="1" />
+                                    <!-- Right Wall (Kiswah Hitam) -->
+                                    <polygon points="50,90 100,65 100,155 50,180" fill="url(#kabahRight)" stroke="#1F1E1D" stroke-width="1" />
+
+                                    <!-- Golden Hizam (Sabuk Kaligrafi Emas Ka'bah) -->
+                                    <!-- Left Wall Hizam -->
+                                    <polygon points="0,95 50,120 50,132 0,107" fill="url(#goldHizam)" stroke="#D49B1E" stroke-width="0.8" />
+                                    <line x1="5" y1="104" x2="45" y2="124" stroke="#FFF7C2" stroke-width="1.2" stroke-dasharray="2 3" />
+
+                                    <!-- Right Wall Hizam -->
+                                    <polygon points="50,120 100,95 100,107 50,132" fill="url(#goldHizam)" stroke="#D49B1E" stroke-width="0.8" />
+                                    <line x1="55" y1="124" x2="95" y2="104" stroke="#FFF7C2" stroke-width="1.2" stroke-dasharray="2 3" />
+
+                                    <!-- Babur-Rahmah (Pintu Ka'bah Emas Murni) on Right Wall -->
+                                    <polygon points="62,118 78,110 78,152 62,160" fill="url(#goldHizam)" stroke="#9C6E0E" stroke-width="1" />
+                                    <!-- Golden Door Pattern & Hajar Aswad corner glow -->
+                                    <line x1="70" y1="114" x2="70" y2="156" stroke="#9C6E0E" stroke-width="0.8" />
+                                    <!-- Mizab Ar-Rahmah (Pancuran Emas) on Roof -->
+                                    <polygon points="25,52 28,50 34,55 31,57" fill="#FCE588" stroke="#D49B1E" stroke-width="0.5" />
+
+                                    <!-- Hijr Ismail (Semi-circular white marble wall) -->
+                                    <path d="M-8,125 Q-20,140 -8,155" fill="none" stroke="#FBF8F1" stroke-width="4" stroke-linecap="round" />
+
+                                    <!-- Maqam Ibrahim (Golden Glass Enclosure) -->
+                                    <g transform="translate(85, 165)">
+                                        <polygon points="5,0 12,4 5,8 -2,4" fill="#FCE588" stroke="#D49B1E" stroke-width="0.8" />
+                                        <polygon points="-2,4 5,8 5,18 -2,14" fill="#EAB938" stroke="#D49B1E" stroke-width="0.8" />
+                                        <polygon points="5,8 12,4 12,14 5,18" fill="#C9941C" stroke="#D49B1E" stroke-width="0.8" />
+                                    </g>
+                                </g>
+
+                                <!-- RIGHT SIDE: DISPATCH PALLET & FORKLIFT ROBOT -->
+                                <g transform="translate(370, 130)">
+                                    <!-- Wooden Pallet -->
+                                    <polygon points="30,30 65,48 30,65 -5,48" fill="#D3A56D" stroke="#A87A47" stroke-width="1.2" />
+                                    <polygon points="-5,48 30,65 30,73 -5,56" fill="#B3864F" />
+                                    <polygon points="30,65 65,48 65,56 30,73" fill="#946C3B" />
+
+                                    <!-- Ready to Ship Boxes (Paket Starter Kit Anidar) -->
+                                    <polygon points="30,10 50,20 30,30 10,20" fill="#E5BE82" stroke="#A87A47" stroke-width="0.8" />
+                                    <polygon points="10,20 30,30 30,48 10,38" fill="#C69956" stroke="#A87A47" stroke-width="0.8" />
+                                    <polygon points="30,30 50,20 50,38 30,48" fill="#A87A47" stroke="#A87A47" stroke-width="0.8" />
+
+                                    <!-- Hanging Tag: Veylix/Anidar Logo Pill -->
+                                    <g transform="translate(18, -25)" class="animate-float">
+                                        <rect x="0" y="0" width="34" height="20" rx="6" fill="#FDE488" stroke="#EAB938" stroke-width="1.2" />
+                                        <circle cx="17" cy="10" r="4" fill="#0F766E" />
+                                        <line x1="17" y1="-8" x2="17" y2="0" stroke="#B8AC99" stroke-width="1.5" />
+                                    </g>
+                                </g>
+
+                                <!-- Decorative Green Date Palm Plant in White Pot (Veylix aesthetic) -->
+                                <g transform="translate(100, 110)">
+                                    <!-- White Ceramic Pot -->
+                                    <polygon points="10,15 18,19 10,23 2,19" fill="#FFFFFF" stroke="#D8CEBC" stroke-width="1" />
+                                    <polygon points="2,19 10,23 10,33 2,29" fill="#EAE4D6" stroke="#D8CEBC" stroke-width="1" />
+                                    <polygon points="10,23 18,19 18,29 10,33" fill="#DDD5C4" stroke="#D8CEBC" stroke-width="1" />
+                                    <!-- Palm Leaves -->
+                                    <path d="M10,16 Q4,2 -6,8 Q2,12 10,16" fill="#2E7D32" />
+                                    <path d="M10,16 Q18,0 26,6 Q20,12 10,16" fill="#388E3C" />
+                                    <path d="M10,16 Q10,-2 10,-6 Q12,6 10,16" fill="#1B5E20" />
+                                </g>
+                            </svg>
+                        </div>
+
+                        <!-- Bottom 4 Mini Metric Cards (Horizontal Alignment Veylix Style) -->
+                        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-3 border-t border-stone-200/70">
+                            <!-- Metric 1: Jamaah Terdaftar -->
+                            <div class="rounded-xl bg-white/70 p-2.5 border border-stone-200/60 shadow-2xs">
+                                <div class="flex items-center gap-1.5 text-stone-500">
+                                    <i data-lucide="users" class="h-3.5 w-3.5 text-amber-600"></i>
+                                    <span class="text-[10px] font-semibold">Jamaah Aktif</span>
+                                </div>
+                                <div class="mt-1 flex items-baseline justify-between">
+                                    <span class="text-sm font-black text-stone-800 tabular-nums">1.698</span>
+                                    <span class="text-[10px] font-bold text-emerald-600">+6%</span>
+                                </div>
+                            </div>
+                            <!-- Metric 2: Mitra Syiar -->
+                            <div class="rounded-xl bg-white/70 p-2.5 border border-stone-200/60 shadow-2xs">
+                                <div class="flex items-center gap-1.5 text-stone-500">
+                                    <i data-lucide="award" class="h-3.5 w-3.5 text-sky-600"></i>
+                                    <span class="text-[10px] font-semibold">Mitra Syiar</span>
+                                </div>
+                                <div class="mt-1 flex items-baseline justify-between">
+                                    <span class="text-sm font-black text-stone-800 tabular-nums">982</span>
+                                    <span class="text-[10px] font-bold text-emerald-600">+15%</span>
+                                </div>
+                            </div>
+                            <!-- Metric 3: Repeat Umroh -->
+                            <div class="rounded-xl bg-white/70 p-2.5 border border-stone-200/60 shadow-2xs">
+                                <div class="flex items-center gap-1.5 text-stone-500">
+                                    <i data-lucide="repeat" class="h-3.5 w-3.5 text-purple-600"></i>
+                                    <span class="text-[10px] font-semibold">Repeat Umroh</span>
+                                </div>
+                                <div class="mt-1 flex items-baseline justify-between">
+                                    <span class="text-sm font-black text-stone-800 tabular-nums">28%</span>
+                                    <span class="text-[10px] font-bold text-emerald-600">+4%</span>
+                                </div>
+                            </div>
+                            <!-- Metric 4: SLA Verifikasi -->
+                            <div class="rounded-xl bg-white/70 p-2.5 border border-stone-200/60 shadow-2xs">
+                                <div class="flex items-center gap-1.5 text-stone-500">
+                                    <i data-lucide="clock" class="h-3.5 w-3.5 text-amber-600"></i>
+                                    <span class="text-[10px] font-semibold">SLA Verif.</span>
+                                </div>
+                                <div class="mt-1 flex items-baseline justify-between">
+                                    <span class="text-sm font-black text-stone-800 tabular-nums">2.8m</span>
+                                    <span class="text-[10px] font-bold text-emerald-600">-18%</span>
+                                </div>
+                            </div>
+                        </div>
+
+                    </div>
+
+                    <!-- RIGHT COLUMN (3.5 cols): ORDER FULFILLMENT & LIVE SHIPMENTS -->
+                    <div class="lg:col-span-3 flex flex-col gap-4">
+
+                        <!-- Card 1: Order Fulfillment (5 Progress Bars) -->
+                        <div class="rounded-[24px] border border-[#E4DEC9] bg-[#FBF9F4] p-5 shadow-veylix">
+                            <div class="flex items-center justify-between mb-3.5">
+                                <h3 class="text-xs font-bold uppercase tracking-wider text-stone-500">Pipeline Pendaftaran</h3>
+                                <button onclick="switchView('orders')" class="text-[11px] font-bold text-amber-700 hover:text-amber-800 flex items-center gap-1">
+                                    Lihat semua <i data-lucide="arrow-right" class="h-3 w-3"></i>
+                                </button>
+                            </div>
+
+                            <div class="space-y-3 text-xs">
+                                <!-- 1. Pendaftaran DP Masuk -->
+                                <div>
+                                    <div class="flex items-center justify-between font-semibold text-stone-800 mb-1">
+                                        <span class="flex items-center gap-1.5">
+                                            <span class="flex h-5 w-5 items-center justify-center rounded-md bg-amber-100 text-amber-800">
+                                                <i data-lucide="file-text" class="h-3 w-3"></i>
+                                            </span>
+                                            <span>DP Masuk</span>
+                                        </span>
+                                        <span class="font-bold tabular-nums">148 Jamaah</span>
+                                    </div>
+                                    <div class="w-full bg-stone-200/60 rounded-full h-1.5 overflow-hidden">
+                                        <div class="bg-amber-400 h-1.5 rounded-full w-full"></div>
+                                    </div>
+                                </div>
+
+                                <!-- 2. Verifikasi VA/Struk -->
+                                <div>
+                                    <div class="flex items-center justify-between font-semibold text-stone-800 mb-1">
+                                        <span class="flex items-center gap-1.5">
+                                            <span class="flex h-5 w-5 items-center justify-center rounded-md bg-emerald-100 text-emerald-800">
+                                                <i data-lucide="check-check" class="h-3 w-3"></i>
+                                            </span>
+                                            <span>Verifikasi Lunas</span>
+                                        </span>
+                                        <span class="font-bold tabular-nums">145 Jamaah</span>
+                                    </div>
+                                    <div class="w-full bg-stone-200/60 rounded-full h-1.5 overflow-hidden">
+                                        <div class="bg-emerald-500 h-1.5 rounded-full w-[98%]"></div>
+                                    </div>
+                                </div>
+
+                                <!-- 3. Auto-Split 5 Pos Selesai -->
+                                <div>
+                                    <div class="flex items-center justify-between font-semibold text-stone-800 mb-1">
+                                        <span class="flex items-center gap-1.5">
+                                            <span class="flex h-5 w-5 items-center justify-center rounded-md bg-sky-100 text-sky-800">
+                                                <i data-lucide="pie-chart" class="h-3 w-3"></i>
+                                            </span>
+                                            <span>Auto-Split 5 Pos</span>
+                                        </span>
+                                        <span class="font-bold tabular-nums">145 Jamaah</span>
+                                    </div>
+                                    <div class="w-full bg-stone-200/60 rounded-full h-1.5 overflow-hidden">
+                                        <div class="bg-sky-500 h-1.5 rounded-full w-[98%]"></div>
+                                    </div>
+                                </div>
+
+                                <!-- 4. Starter Kit / Koper Terkirim -->
+                                <div>
+                                    <div class="flex items-center justify-between font-semibold text-stone-800 mb-1">
+                                        <span class="flex items-center gap-1.5">
+                                            <span class="flex h-5 w-5 items-center justify-center rounded-md bg-purple-100 text-purple-800">
+                                                <i data-lucide="truck" class="h-3 w-3"></i>
+                                            </span>
+                                            <span>Koper Terkirim</span>
+                                        </span>
+                                        <span class="font-bold tabular-nums">132 Jamaah</span>
+                                    </div>
+                                    <div class="w-full bg-stone-200/60 rounded-full h-1.5 overflow-hidden">
+                                        <div class="bg-purple-500 h-1.5 rounded-full w-[89%]"></div>
+                                    </div>
+                                </div>
+
+                                <!-- 5. Visa Umroh Terbit -->
+                                <div>
+                                    <div class="flex items-center justify-between font-semibold text-stone-800 mb-1">
+                                        <span class="flex items-center gap-1.5">
+                                            <span class="flex h-5 w-5 items-center justify-center rounded-md bg-teal-100 text-teal-800">
+                                                <i data-lucide="stamp" class="h-3 w-3"></i>
+                                            </span>
+                                            <span>Visa Umroh Terbit</span>
+                                        </span>
+                                        <span class="font-bold tabular-nums">118 Jamaah</span>
+                                    </div>
+                                    <div class="w-full bg-stone-200/60 rounded-full h-1.5 overflow-hidden">
+                                        <div class="bg-teal-500 h-1.5 rounded-full w-[80%]"></div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Card 2: Live Shipments (Starter Kit Koper Anidar) -->
+                        <div class="rounded-[24px] border border-[#E4DEC9] bg-[#FBF9F4] p-5 shadow-veylix flex-1 flex flex-col justify-between">
+                            <div class="flex items-center justify-between mb-3">
+                                <h3 class="text-xs font-bold uppercase tracking-wider text-stone-500">Live Ekspedisi Koper</h3>
+                                <button onclick="showToast('Melacak seluruh 132 paket koper di JNE/J&T Cargo', 'info')" class="text-[11px] font-bold text-amber-700 hover:text-amber-800 flex items-center gap-1">
+                                    Tracking <i data-lucide="arrow-right" class="h-3 w-3"></i>
+                                </button>
+                            </div>
+
+                            <div class="space-y-2 text-xs">
+                                <!-- Shipment 1 -->
+                                <div class="rounded-xl bg-[#EDF7F1] p-2.5 border border-emerald-200/70 flex items-center justify-between">
+                                    <div class="truncate pr-1">
+                                        <div class="flex items-center gap-1.5 font-bold text-stone-800">
+                                            <i data-lucide="package" class="h-3.5 w-3.5 text-emerald-700"></i>
+                                            <span>#ANI-KPR891</span>
+                                            <span class="text-[10px] text-stone-400 font-normal">2 jam lalu</span>
+                                        </div>
+                                        <p class="text-[11px] text-stone-600 truncate mt-0.5">H. Subhan (Surabaya - J&T)</p>
+                                    </div>
+                                    <span class="shrink-0 rounded-md bg-emerald-200/80 px-2 py-0.5 text-[10px] font-bold text-emerald-800">Diantar Kurir</span>
+                                </div>
+
+                                <!-- Shipment 2 -->
+                                <div class="rounded-xl bg-[#EFF5FB] p-2.5 border border-sky-200/70 flex items-center justify-between">
+                                    <div class="truncate pr-1">
+                                        <div class="flex items-center gap-1.5 font-bold text-stone-800">
+                                            <i data-lucide="package" class="h-3.5 w-3.5 text-sky-700"></i>
+                                            <span>#ANI-KPR890</span>
+                                            <span class="text-[10px] text-stone-400 font-normal">28 Nov</span>
+                                        </div>
+                                        <p class="text-[11px] text-stone-600 truncate mt-0.5">Hj. Maryam (Bandung - SiCepat)</p>
+                                    </div>
+                                    <span class="shrink-0 rounded-md bg-sky-200/80 px-2 py-0.5 text-[10px] font-bold text-sky-800">Dalam Perjalanan</span>
+                                </div>
+
+                                <!-- Shipment 3 -->
+                                <div class="rounded-xl bg-[#FAF0C8]/60 p-2.5 border border-amber-200/70 flex items-center justify-between">
+                                    <div class="truncate pr-1">
+                                        <div class="flex items-center gap-1.5 font-bold text-stone-800">
+                                            <i data-lucide="package" class="h-3.5 w-3.5 text-amber-700"></i>
+                                            <span>#ANI-KPR888</span>
+                                            <span class="text-[10px] text-stone-400 font-normal">27 Nov</span>
+                                        </div>
+                                        <p class="text-[11px] text-stone-600 truncate mt-0.5">dr. Farhan (Medan - JNE)</p>
+                                    </div>
+                                    <span class="shrink-0 rounded-md bg-amber-200/80 px-2 py-0.5 text-[10px] font-bold text-amber-800">Resi Dicetak</span>
+                                </div>
+                            </div>
+                        </div>
+
+                    </div>
+
+                </div>
+
+                <!-- BOTTOM ROW OF EXECUTIVE HERO: RECENT SALES TABLE PREVIEW | SALES CHANNELS -->
+                <div class="grid grid-cols-1 gap-4 lg:grid-cols-12">
+
+                    <!-- Recent Sales Table Preview (8 cols) -->
+                    <div class="lg:col-span-8 rounded-[24px] border border-[#E4DEC9] bg-[#FBF9F4] p-5 shadow-veylix">
+                        <div class="flex items-center justify-between mb-3.5">
+                            <div>
+                                <h3 class="text-sm font-bold text-stone-800">Pendaftaran DP Jamaah Terbaru</h3>
+                                <p class="text-[11px] text-stone-500">Transaksi otomatis auto-split ke 5 pos dana syariah</p>
+                            </div>
+                            <button onclick="switchView('orders')" class="text-xs font-bold text-amber-700 hover:text-amber-800 flex items-center gap-1">
+                                Lihat Semua 148 Data <i data-lucide="arrow-right" class="h-3.5 w-3.5"></i>
+                            </button>
+                        </div>
+
+                        <!-- Table Headers -->
+                        <div class="grid grid-cols-12 px-3 pb-2 text-[11px] font-bold text-stone-400 uppercase tracking-wider">
+                            <div class="col-span-3">No. Invoice & Jamaah</div>
+                            <div class="col-span-3">Mitra Sponsor</div>
+                            <div class="col-span-2">Paket Pilihan</div>
+                            <div class="col-span-2">Nominal DP</div>
+                            <div class="col-span-2 text-right">Status Transaksi</div>
+                        </div>
+
+                        <!-- Quick List Rows -->
+                        <div class="space-y-2 text-xs">
+                            <div class="pastel-mint grid grid-cols-12 items-center rounded-xl px-3 py-2.5 transition hover:brightness-97">
+                                <div class="col-span-3">
+                                    <p class="font-bold text-stone-900">#ANI-DP9821</p>
+                                    <p class="text-[11px] text-stone-600 truncate">Hj. Siti Aminah</p>
+                                </div>
+                                <div class="col-span-3 text-stone-700 truncate">
+                                    <p class="font-semibold">Ustadz Mansur</p>
+                                    <p class="text-[10px] text-emerald-700 font-bold">PB (Sponsor Langsung)</p>
+                                </div>
+                                <div class="col-span-2 font-medium text-stone-600">Reguler 9H</div>
+                                <div class="col-span-2 font-bold text-stone-900 tabular-nums">Rp 1.000.000</div>
+                                <div class="col-span-2 text-right">
+                                    <span class="inline-block rounded-md bg-emerald-200/90 px-2 py-0.5 text-[10px] font-bold text-emerald-800">PAID (Auto-Split 5 Pos)</span>
+                                </div>
+                            </div>
+
+                            <div class="pastel-ice grid grid-cols-12 items-center rounded-xl px-3 py-2.5 transition hover:brightness-97">
+                                <div class="col-span-3">
+                                    <p class="font-bold text-stone-900">#ANI-DP9820</p>
+                                    <p class="text-[11px] text-stone-600 truncate">dr. Bambang Irawan</p>
+                                </div>
+                                <div class="col-span-3 text-stone-700 truncate">
+                                    <p class="font-semibold">Hj. Nurul Hidayah</p>
+                                    <p class="text-[10px] text-amber-700 font-bold">KD (Kepala Daerah)</p>
+                                </div>
+                                <div class="col-span-2 font-medium text-stone-600">Ramadhan VIP 12H</div>
+                                <div class="col-span-2 font-bold text-stone-900 tabular-nums">Rp 1.000.000</div>
+                                <div class="col-span-2 text-right">
+                                    <span class="inline-block rounded-md bg-emerald-200/90 px-2 py-0.5 text-[10px] font-bold text-emerald-800">PAID (Auto-Split 5 Pos)</span>
+                                </div>
+                            </div>
+
+                            <div class="pastel-amber grid grid-cols-12 items-center rounded-xl px-3 py-2.5 transition hover:brightness-97">
+                                <div class="col-span-3">
+                                    <p class="font-bold text-stone-900">#ANI-DP9819</p>
+                                    <p class="text-[11px] text-stone-600 truncate">H. Agus Pratama</p>
+                                </div>
+                                <div class="col-span-3 text-stone-700 truncate">
+                                    <p class="font-semibold">Ahmad Subhan</p>
+                                    <p class="text-[10px] text-stone-500 font-medium">Mitra PB Surabaya</p>
+                                </div>
+                                <div class="col-span-2 font-medium text-stone-600">Syawal Berkah</div>
+                                <div class="col-span-2 font-bold text-stone-900 tabular-nums">Rp 1.000.000</div>
+                                <div class="col-span-2 text-right">
+                                    <span class="inline-block rounded-md bg-amber-200/90 px-2 py-0.5 text-[10px] font-bold text-amber-800 cursor-pointer" onclick="switchView('finance')">Menunggu Struk 🔍</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Sales Channels / Saluran Pendaftaran (4 cols) -->
+                    <div class="lg:col-span-4 rounded-[24px] border border-[#E4DEC9] bg-[#FBF9F4] p-5 shadow-veylix flex flex-col justify-between">
+                        <div>
+                            <div class="flex items-center justify-between mb-3">
+                                <h3 class="text-xs font-bold uppercase tracking-wider text-stone-500">Saluran Pendaftaran</h3>
+                                <span class="text-[11px] font-bold text-stone-600">Total: 148 DP</span>
+                            </div>
+
+                            <div class="space-y-3 text-xs">
+                                <div>
+                                    <div class="flex justify-between font-semibold text-stone-800 mb-1">
+                                        <span class="flex items-center gap-1.5"><i data-lucide="globe" class="h-3.5 w-3.5 text-emerald-600"></i> Website Mandiri</span>
+                                        <span>42% (Rp 62,16 Jt)</span>
+                                    </div>
+                                    <div class="w-full bg-stone-200/60 rounded-full h-1.5"><div class="bg-emerald-600 h-1.5 rounded-full w-[42%]"></div></div>
+                                </div>
+                                <div>
+                                    <div class="flex justify-between font-semibold text-stone-800 mb-1">
+                                        <span class="flex items-center gap-1.5"><i data-lucide="users" class="h-3.5 w-3.5 text-amber-600"></i> Mitra Syiar (Agen PB)</span>
+                                        <span>28% (Rp 41,44 Jt)</span>
+                                    </div>
+                                    <div class="w-full bg-stone-200/60 rounded-full h-1.5"><div class="bg-amber-500 h-1.5 rounded-full w-[28%]"></div></div>
+                                </div>
+                                <div>
+                                    <div class="flex justify-between font-semibold text-stone-800 mb-1">
+                                        <span class="flex items-center gap-1.5"><i data-lucide="building-2" class="h-3.5 w-3.5 text-sky-600"></i> Kantor Cabang / KBIHU</span>
+                                        <span>20% (Rp 29,60 Jt)</span>
+                                    </div>
+                                    <div class="w-full bg-stone-200/60 rounded-full h-1.5"><div class="bg-sky-500 h-1.5 rounded-full w-[20%]"></div></div>
+                                </div>
+                                <div>
+                                    <div class="flex justify-between font-semibold text-stone-800 mb-1">
+                                        <span class="flex items-center gap-1.5"><i data-lucide="briefcase" class="h-3.5 w-3.5 text-purple-600"></i> Komunitas & B2B</span>
+                                        <span>10% (Rp 14,80 Jt)</span>
+                                    </div>
+                                    <div class="w-full bg-stone-200/60 rounded-full h-1.5"><div class="bg-purple-500 h-1.5 rounded-full w-[10%]"></div></div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="mt-4 pt-3 border-t border-stone-200/70 text-center">
+                            <button onclick="openAddJamaahModal()"
+                                class="w-full rounded-xl bg-gradient-to-r from-amber-400 to-amber-500 py-2.5 text-xs font-bold text-stone-900 shadow-xs hover:brightness-95 transition flex items-center justify-center gap-2">
+                                <i data-lucide="user-plus" class="h-4 w-4"></i>
+                                + Daftarkan Jamaah Baru (DP Rp 1 Juta)
+                            </button>
+                        </div>
+                    </div>
+
+                </div>
+
+            </main>
+
+            <!-- =================================================================== -->
+            <!-- VIEW 2: ORDER & LOGISTIC GRID (SCREENSHOT 1 VEYLIX ADAPTATION)      -->
+            <!-- =================================================================== -->
+                        <main id="view-orders" class="space-y-3">
+
+                <!-- ROW 1: RECENT SALES TABLE | RECENT DELIVERIES | TOP BUYING REGIONS -->
+                <div class="grid grid-cols-1 gap-3 xl:grid-cols-12">
+
+                    <!-- Card 1: Pendaftaran Jamaah DP Terbaru (4 cols) -->
+                    <div class="xl:col-span-4 flex flex-col justify-between rounded-[22px] border border-[#E4DEC9] bg-[#FBF9F4] p-4 shadow-veylix">
+                        <div>
+                            <div class="flex items-center justify-between mb-2.5">
+                                <h2 class="text-[13px] font-bold text-stone-800">Transaksi DP Masuk</h2>
+                                <button onclick="showToast('Menampilkan seluruh data DP pendaftaran jamaah', 'info')"
+                                    class="inline-flex items-center gap-1 text-[11px] font-medium text-stone-400 hover:text-stone-700 transition">
+                                    View all <i data-lucide="arrow-right" class="h-3 w-3"></i>
+                                </button>
+                            </div>
+
+                            <!-- Table Column Headers -->
+                            <div class="grid grid-cols-12 px-3 pb-1.5 text-[10.5px] font-bold text-stone-400">
+                                <div class="col-span-3">Order ID</div>
+                                <div class="col-span-3">Jamaah</div>
+                                <div class="col-span-2">Paket</div>
+                                <div class="col-span-2">Nominal</div>
+                                <div class="col-span-1 text-center">Status</div>
+                                <div class="col-span-1 text-right">Waktu</div>
+                            </div>
+
+                            <!-- Pastel Rows Container -->
+                            <div id="recent-sales-list" class="space-y-1.5">
+                                <!-- Populated dynamically by JS -->
+                            </div>
+                        </div>
+
+                        <!-- Card Footer Pagination -->
+                        <div class="mt-3 flex items-center justify-between pt-2 border-t border-stone-200/60 text-[10.5px] text-stone-400">
+                            <span id="sales-page-info">1–4 dari 7</span>
+                            <div class="flex items-center gap-1">
+                                <button onclick="switchSalesPage(1)"
+                                    class="flex h-5 w-5 items-center justify-center rounded-lg border border-stone-200/80 bg-white/70 text-stone-500 hover:bg-white transition">
+                                    <i data-lucide="chevron-left" class="h-3 w-3"></i>
+                                </button>
+                                <button id="sales-pg-1" onclick="switchSalesPage(1)"
+                                    class="flex h-5 w-5 items-center justify-center rounded-lg bg-[#FDE488] font-bold text-stone-800 text-[10px]">1</button>
+                                <button id="sales-pg-2" onclick="switchSalesPage(2)"
+                                    class="flex h-5 w-5 items-center justify-center rounded-lg border border-stone-200/80 bg-white/70 font-medium text-stone-600 hover:bg-white text-[10px]">2</button>
+                                <button onclick="switchSalesPage(2)"
+                                    class="flex h-5 w-5 items-center justify-center rounded-lg border border-stone-200/80 bg-white/70 text-stone-500 hover:bg-white transition">
+                                    <i data-lucide="chevron-right" class="h-3 w-3"></i>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Card 2: Pelacakan Resi Koper Jamaah (5 cols) -->
+                    <div class="xl:col-span-5 flex flex-col justify-between rounded-[22px] border border-[#E4DEC9] bg-[#FBF9F4] p-4 shadow-veylix">
+                        <div>
+                            <div class="flex items-center justify-between mb-2.5">
+                                <h2 class="text-[13px] font-bold text-stone-800">Pelacakan Resi Koper</h2>
+                                <button onclick="showToast('Menampilkan seluruh data pengiriman logistik starter kit', 'info')"
+                                    class="inline-flex items-center gap-1 text-[11px] font-medium text-stone-400 hover:text-stone-700 transition">
+                                    View all <i data-lucide="arrow-right" class="h-3 w-3"></i>
+                                </button>
+                            </div>
+
+                            <!-- Table Column Headers -->
+                            <div class="grid grid-cols-12 px-3 pb-1.5 text-[10.5px] font-bold text-stone-400">
+                                <div class="col-span-2">No. Resi</div>
+                                <div class="col-span-3">Nama Jamaah</div>
+                                <div class="col-span-3">Kota Tujuan</div>
+                                <div class="col-span-3">Status Kurir</div>
+                                <div class="col-span-1 text-right">ETA</div>
+                            </div>
+
+                            <!-- Pastel Rows Container -->
+                            <div id="recent-deliveries-list" class="space-y-1.5">
+                                <!-- Populated dynamically by JS -->
+                            </div>
+                        </div>
+
+                        <!-- Card Footer Pagination -->
+                        <div class="mt-3 flex items-center justify-between pt-2 border-t border-stone-200/60 text-[10.5px] text-stone-400">
+                            <span id="deliv-page-info">1–4 dari 5</span>
+                            <div class="flex items-center gap-1">
+                                <button onclick="switchDelivPage(1)"
+                                    class="flex h-5 w-5 items-center justify-center rounded-lg border border-stone-200/80 bg-white/70 text-stone-500 hover:bg-white transition">
+                                    <i data-lucide="chevron-left" class="h-3 w-3"></i>
+                                </button>
+                                <button id="deliv-pg-1" onclick="switchDelivPage(1)"
+                                    class="flex h-5 w-5 items-center justify-center rounded-lg bg-[#FDE488] font-bold text-stone-800 text-[10px]">1</button>
+                                <button id="deliv-pg-2" onclick="switchDelivPage(2)"
+                                    class="flex h-5 w-5 items-center justify-center rounded-lg border border-stone-200/80 bg-white/70 font-medium text-stone-600 hover:bg-white text-[10px]">2</button>
+                                <button onclick="switchDelivPage(2)"
+                                    class="flex h-5 w-5 items-center justify-center rounded-lg border border-stone-200/80 bg-white/70 text-stone-500 hover:bg-white transition">
+                                    <i data-lucide="chevron-right" class="h-3 w-3"></i>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Card 3: Top Buying Regions / Sebaran Jamaah Regional (3 cols) -->
+                    <div class="xl:col-span-3 flex flex-col justify-between rounded-[22px] border border-[#E4DEC9] bg-[#FBF9F4] p-4 shadow-veylix">
+                        <div>
+                            <div class="flex items-center justify-between mb-2">
+                                <h2 class="text-[13px] font-bold text-stone-800">Sebaran Jamaah Nusantara</h2>
+                                <button onclick="showToast('Membuka rincian demografi jamaah se-Indonesia', 'info')"
+                                    class="inline-flex items-center gap-1 text-[11px] font-medium text-stone-400 hover:text-stone-700 transition">
+                                    View all <i data-lucide="arrow-right" class="h-3 w-3"></i>
+                                </button>
+                            </div>
+
+                            <!-- Stylized Indonesia Map SVG -->
+                            <div class="my-1.5 flex justify-center">
+                                <svg viewBox="0 0 320 120" class="w-full max-w-[240px] h-auto">
+                                    <!-- Sumatera (Amber) -->
+                                    <path d="M20,70 L50,30 L80,20 L90,40 L60,80 L35,85 Z" fill="#F4B740" stroke="#FBF9F4" stroke-width="1.5" />
+                                    <!-- Jawa (Highlighted Rich Amber) -->
+                                    <path d="M75,95 L145,95 L155,105 L80,105 Z" fill="#D97706" stroke="#FBF9F4" stroke-width="1.5" />
+                                    <!-- Kalimantan -->
+                                    <path d="M100,30 L150,25 L160,60 L120,70 L95,50 Z" fill="#F6D58E" stroke="#FBF9F4" stroke-width="1.5" />
+                                    <!-- Sulawesi -->
+                                    <path d="M170,35 L190,30 L195,55 L215,50 L205,65 L180,80 L175,55 Z" fill="#F5C35B" stroke="#FBF9F4" stroke-width="1.5" />
+                                    <!-- Papua & Maluku -->
+                                    <path d="M240,40 L290,45 L300,75 L255,80 L240,65 Z" fill="#F6D794" stroke="#FBF9F4" stroke-width="1.5" />
+                                </svg>
+                            </div>
+
+                            <!-- 2x3 Regional Pills Grid (Jabar, Jatim, DKI, Jateng, Luar Jawa) -->
+                            <div class="grid grid-cols-2 gap-1.5 mt-2">
+                                <div onclick="selectRegion('Jawa Barat · 32% · 48 Jamaah')"
+                                    class="cursor-pointer rounded-xl bg-[#FDEEC2] px-2.5 py-1.5 flex items-center justify-between border border-amber-200/70 transition hover:brightness-95">
+                                    <div class="flex items-center gap-2 min-w-0">
+                                        <span class="flex h-5 w-5 shrink-0 items-center justify-center rounded-md bg-white/80 text-[9.5px] font-bold text-amber-800">JBR</span>
+                                        <div class="truncate leading-tight">
+                                            <p class="text-[11px] font-bold text-stone-800 truncate">Jawa Barat</p>
+                                            <p class="text-[9.5px] text-stone-400 tabular-nums">48 Jamaah</p>
+                                        </div>
+                                    </div>
+                                    <span class="text-[11px] font-bold text-stone-800 ml-1">32%</span>
+                                </div>
+
+                                <div onclick="selectRegion('Jawa Timur · 28% · 42 Jamaah')"
+                                    class="cursor-pointer rounded-xl bg-[#F4F0E6] px-2.5 py-1.5 flex items-center justify-between transition hover:bg-stone-200/60">
+                                    <div class="flex items-center gap-2 min-w-0">
+                                        <span class="flex h-5 w-5 shrink-0 items-center justify-center rounded-md bg-white/80 text-[9.5px] font-bold text-stone-700">JTM</span>
+                                        <div class="truncate leading-tight">
+                                            <p class="text-[11px] font-semibold text-stone-800 truncate">Jawa Timur</p>
+                                            <p class="text-[9.5px] text-stone-400 tabular-nums">42 Jamaah</p>
+                                        </div>
+                                    </div>
+                                    <span class="text-[11px] font-bold text-stone-700 ml-1">28%</span>
+                                </div>
+
+                                <div onclick="selectRegion('DKI Jakarta · 18% · 26 Jamaah')"
+                                    class="cursor-pointer rounded-xl bg-[#F4F0E6] px-2.5 py-1.5 flex items-center justify-between transition hover:bg-stone-200/60">
+                                    <div class="flex items-center gap-2 min-w-0">
+                                        <span class="flex h-5 w-5 shrink-0 items-center justify-center rounded-md bg-white/80 text-[9.5px] font-bold text-stone-700">DKI</span>
+                                        <div class="truncate leading-tight">
+                                            <p class="text-[11px] font-semibold text-stone-800 truncate">DKI Jakarta</p>
+                                            <p class="text-[9.5px] text-stone-400 tabular-nums">26 Jamaah</p>
+                                        </div>
+                                    </div>
+                                    <span class="text-[11px] font-bold text-stone-700 ml-1">18%</span>
+                                </div>
+
+                                <div onclick="selectRegion('Jawa Tengah · 12% · 18 Jamaah')"
+                                    class="cursor-pointer rounded-xl bg-[#F4F0E6] px-2.5 py-1.5 flex items-center justify-between transition hover:bg-stone-200/60">
+                                    <div class="flex items-center gap-2 min-w-0">
+                                        <span class="flex h-5 w-5 shrink-0 items-center justify-center rounded-md bg-white/80 text-[9.5px] font-bold text-stone-700">JTG</span>
+                                        <div class="truncate leading-tight">
+                                            <p class="text-[11px] font-semibold text-stone-800 truncate">Jawa Tengah</p>
+                                            <p class="text-[9.5px] text-stone-400 tabular-nums">18 Jamaah</p>
+                                        </div>
+                                    </div>
+                                    <span class="text-[11px] font-bold text-stone-700 ml-1">12%</span>
+                                </div>
+
+                                <div onclick="selectRegion('Sumatera & Kalimantan · 6% · 9 Jamaah')"
+                                    class="cursor-pointer rounded-xl bg-[#F4F0E6] px-2.5 py-1.5 flex items-center justify-between transition hover:bg-stone-200/60">
+                                    <div class="flex items-center gap-2 min-w-0">
+                                        <span class="flex h-5 w-5 shrink-0 items-center justify-center rounded-md bg-white/80 text-[9.5px] font-bold text-stone-700">SMT</span>
+                                        <div class="truncate leading-tight">
+                                            <p class="text-[11px] font-semibold text-stone-800 truncate">Luar Jawa</p>
+                                            <p class="text-[9.5px] text-stone-400 tabular-nums">9 Jamaah</p>
+                                        </div>
+                                    </div>
+                                    <span class="text-[11px] font-bold text-stone-700 ml-1">6%</span>
+                                </div>
+
+                                <div onclick="selectRegion('Sulawesi & Timur · 4% · 5 Jamaah')"
+                                    class="cursor-pointer rounded-xl bg-[#F4F0E6] px-2.5 py-1.5 flex items-center justify-between transition hover:bg-stone-200/60">
+                                    <div class="flex items-center gap-2 min-w-0">
+                                        <span class="flex h-5 w-5 shrink-0 items-center justify-center rounded-md bg-white/80 text-emerald-600">
+                                            <i data-lucide="globe" class="h-3.5 w-3.5"></i>
+                                        </span>
+                                        <div class="truncate leading-tight">
+                                            <p class="text-[11px] font-semibold text-stone-800 truncate">Indonesia Timur</p>
+                                            <p class="text-[9.5px] text-stone-400 tabular-nums">5 Jamaah</p>
+                                        </div>
+                                    </div>
+                                    <span class="text-[11px] font-bold text-stone-700 ml-1">4%</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <p id="selected-region-footer" class="mt-2 text-center text-[10.5px] font-medium text-stone-400">
+                            Jawa Barat · 32% · 48 Jamaah Terdaftar
+                        </p>
+                    </div>
+
+                </div>
+
+                <!-- ROW 2: TOP PACKAGES | 5 POS DONUT | INVENTORY STATUS & LOW STOCK ALERTS | PAYMENT METHODS DONUT -->
+                <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-12">
+
+                    <!-- Card 4: Top Packages (Paket Terlaris - 3 cols) -->
+                    <div class="xl:col-span-3 rounded-[22px] border border-[#E4DEC9] bg-[#FBF9F4] p-4 shadow-veylix flex flex-col justify-between">
+                        <div class="flex items-center justify-between mb-2.5">
+                            <h2 class="text-[13px] font-bold text-stone-800">Paket Terlaris</h2>
+                            <button onclick="showToast('Membuka katalog seluruh paket umroh & pensyiar', 'info')"
+                                class="inline-flex items-center gap-1 text-[11px] font-medium text-stone-400 hover:text-stone-700 transition">
+                                View all <i data-lucide="arrow-right" class="h-3 w-3"></i>
+                            </button>
+                        </div>
+
+                        <div class="space-y-2">
+                            <!-- Paket 1: Umroh Reguler Syawal 9H (Rp 28.5 Jt) - 892 seat -->
+                            <div class="pastel-mint flex items-center justify-between rounded-xl px-2.5 py-2">
+                                <div class="flex items-center gap-2">
+                                    <span class="flex h-5 w-5 items-center justify-center rounded-md bg-[#FDE488] text-[10px] font-bold text-stone-800">1</span>
+                                    <div class="flex h-8 w-8 items-center justify-center rounded-lg bg-white/80 text-stone-800 shadow-2xs">
+                                        <i data-lucide="plane" class="h-3.5 w-3.5 text-emerald-700"></i>
+                                    </div>
+                                    <div class="leading-tight">
+                                        <p class="text-[11.5px] font-bold text-stone-800">Umroh Reguler Syawal 9H</p>
+                                        <p class="text-[10px] text-stone-400">892 seat booked</p>
+                                    </div>
+                                </div>
+                                <span class="text-[11.5px] font-bold text-stone-900 tabular-nums">Rp 28,5 Jt</span>
+                            </div>
+
+                            <!-- Paket 2: Umroh VIP Ramadhan (Rp 45 Jt) - 412 seat -->
+                            <div class="pastel-ice flex items-center justify-between rounded-xl px-2.5 py-2">
+                                <div class="flex items-center gap-2">
+                                    <span class="flex h-5 w-5 items-center justify-center rounded-md bg-white/80 text-[10px] font-bold text-stone-600">2</span>
+                                    <div class="flex h-8 w-8 items-center justify-center rounded-lg bg-white/80 text-stone-800 shadow-2xs">
+                                        <i data-lucide="sparkles" class="h-3.5 w-3.5 text-amber-600"></i>
+                                    </div>
+                                    <div class="leading-tight">
+                                        <p class="text-[11.5px] font-bold text-stone-800">Umroh VIP Ramadhan</p>
+                                        <p class="text-[10px] text-stone-400">412 seat booked</p>
+                                    </div>
+                                </div>
+                                <span class="text-[11.5px] font-bold text-stone-900 tabular-nums">Rp 45,0 Jt</span>
+                            </div>
+
+                            <!-- Paket 3: DP Kemitraan Pensyiar (Rp 1 Jt) - 148 mitra -->
+                            <div class="pastel-lavender flex items-center justify-between rounded-xl px-2.5 py-2">
+                                <div class="flex items-center gap-2">
+                                    <span class="flex h-5 w-5 items-center justify-center rounded-md bg-white/80 text-[10px] font-bold text-stone-600">3</span>
+                                    <div class="flex h-8 w-8 items-center justify-center rounded-lg bg-white/80 text-stone-700 shadow-2xs">
+                                        <i data-lucide="award" class="h-3.5 w-3.5 text-purple-600"></i>
+                                    </div>
+                                    <div class="leading-tight">
+                                        <p class="text-[11.5px] font-bold text-stone-800">DP Kemitraan Pensyiar</p>
+                                        <p class="text-[10px] text-stone-400">148 mitra aktif</p>
+                                    </div>
+                                </div>
+                                <span class="text-[11.5px] font-bold text-emerald-800 tabular-nums">Rp 1,0 Jt</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Card 5: Distribusi 5 Pos Keuangan (Zero-Deficit Donut - 3 cols) -->
+                    <div class="xl:col-span-3 rounded-[22px] border border-[#E4DEC9] bg-[#FBF9F4] p-4 shadow-veylix flex flex-col justify-between">
+                        <div class="flex items-center justify-between mb-2">
+                            <h2 class="text-[13px] font-bold text-stone-800">Distribusi 5 Pos</h2>
+                            <button onclick="switchView('calculator')"
+                                class="inline-flex items-center gap-1 text-[11px] font-medium text-amber-700 hover:text-amber-800 transition">
+                                Audit <i data-lucide="arrow-right" class="h-3 w-3"></i>
+                            </button>
+                        </div>
+
+                        <div class="flex items-center justify-between gap-3 my-auto py-1">
+                            <!-- Donut Chart 5 Pos -->
+                            <div class="relative h-24 w-24 shrink-0">
+                                <canvas id="posDonut"></canvas>
+                                <div class="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
+                                    <span class="text-xs font-extrabold text-stone-800 leading-none">100%</span>
+                                    <span class="mt-0.5 text-[8.5px] font-bold text-emerald-700">Zero-Deficit</span>
+                                </div>
+                            </div>
+
+                            <!-- Legend Breakdown -->
+                            <div class="flex-1 space-y-1 text-[10.5px]">
+                                <div class="flex items-center justify-between">
+                                    <span class="flex items-center gap-1.5 font-medium text-stone-600 truncate">
+                                        <span class="h-2 w-2 rounded-xs bg-[#28B463] shrink-0"></span> Ujroh Mitra (G1-G5)
+                                    </span>
+                                    <span class="font-bold text-stone-800 tabular-nums ml-1">50-65%</span>
+                                </div>
+                                <div class="flex items-center justify-between">
+                                    <span class="flex items-center gap-1.5 font-medium text-stone-600 truncate">
+                                        <span class="h-2 w-2 rounded-xs bg-[#F4C44E] shrink-0"></span> Starter Kit/Koper
+                                    </span>
+                                    <span class="font-bold text-stone-800 tabular-nums ml-1">20-35%</span>
+                                </div>
+                                <div class="flex items-center justify-between">
+                                    <span class="flex items-center gap-1.5 font-medium text-stone-600 truncate">
+                                        <span class="h-2 w-2 rounded-xs bg-[#2E86DE] shrink-0"></span> Tabungan Umroh
+                                    </span>
+                                    <span class="font-bold text-stone-800 tabular-nums ml-1">10%</span>
+                                </div>
+                                <div class="flex items-center justify-between">
+                                    <span class="flex items-center gap-1.5 font-medium text-stone-600 truncate">
+                                        <span class="h-2 w-2 rounded-xs bg-[#9B59B6] shrink-0"></span> Reward Cadangan
+                                    </span>
+                                    <span class="font-bold text-stone-800 tabular-nums ml-1">5%</span>
+                                </div>
+                                <div class="border-t border-stone-200/80 pt-1 flex items-center justify-between text-stone-700">
+                                    <span class="font-bold text-[10px]">Flat DP Auto-Split</span>
+                                    <span class="font-black text-emerald-800 tabular-nums text-[10.5px]">Rp 1.000.000</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Card 6: Inventory Status & Low Stock Alerts (3 cols) -->
+                    <div class="xl:col-span-3 rounded-[22px] border border-[#E4DEC9] bg-[#FBF9F4] p-4 shadow-veylix flex flex-col justify-between">
+                        <div class="flex items-center justify-between mb-2">
+                            <h2 class="text-[13px] font-bold text-stone-800">Inventory Status & Alerts</h2>
+                            <span class="inline-block rounded-full bg-emerald-100 text-emerald-800 px-2 py-0.5 text-[9.5px] font-bold">84% In Stock</span>
+                        </div>
+
+                        <!-- Top Half: Donut Ring & Kit Summary -->
+                        <div class="flex items-center gap-3 py-1">
+                            <div class="relative h-16 w-16 shrink-0">
+                                <canvas id="inventoryDonut"></canvas>
+                                <div class="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
+                                    <span class="text-[11px] font-extrabold text-stone-800 leading-none">84%</span>
+                                </div>
+                            </div>
+                            <div class="flex-1 text-[10px] text-stone-500 leading-tight">
+                                <p class="font-semibold text-stone-700">Starter Kit Umroh Ready:</p>
+                                <p class="text-stone-400 mt-0.5">Koper, Batik, Kain Ihram, Mukena, Buku Doa</p>
+                            </div>
+                        </div>
+
+                        <!-- Bottom Half: Low Stock Alerts -->
+                        <div class="space-y-1 border-t border-stone-200/70 pt-1.5 text-[10.5px]">
+                            <div class="flex items-center justify-between pastel-ice px-2 py-1 rounded-lg">
+                                <span class="font-medium text-stone-700 flex items-center gap-1.5 truncate">
+                                    <i data-lucide="luggage" class="h-3 w-3 text-stone-600 shrink-0"></i> Koper Fiber 24"
+                                </span>
+                                <span class="text-[10px] font-bold text-amber-800 bg-amber-200/60 px-1.5 py-0.2 rounded-md">12 left</span>
+                            </div>
+                            <div class="flex items-center justify-between pastel-peach px-2 py-1 rounded-lg">
+                                <span class="font-medium text-stone-700 flex items-center gap-1.5 truncate">
+                                    <i data-lucide="shirt" class="h-3 w-3 text-stone-600 shrink-0"></i> Batik Resmi Anidar
+                                </span>
+                                <span class="text-[10px] font-bold text-rose-700 bg-rose-200/60 px-1.5 py-0.2 rounded-md">8 left</span>
+                            </div>
+                            <div class="flex items-center justify-between pastel-lavender px-2 py-1 rounded-lg">
+                                <span class="font-medium text-stone-700 flex items-center gap-1.5 truncate">
+                                    <i data-lucide="layers" class="h-3 w-3 text-stone-600 shrink-0"></i> Kain Ihram & Mukena
+                                </span>
+                                <span class="text-[10px] font-bold text-rose-700 bg-rose-200/60 px-1.5 py-0.2 rounded-md">6 left</span>
+                            </div>
+                            <div class="flex items-center justify-between pastel-amber px-2 py-1 rounded-lg">
+                                <span class="font-medium text-stone-700 flex items-center gap-1.5 truncate">
+                                    <i data-lucide="book-open" class="h-3 w-3 text-stone-600 shrink-0"></i> Buku Saku & ID Card
+                                </span>
+                                <span class="text-[10px] font-bold text-amber-800 bg-amber-200/60 px-1.5 py-0.2 rounded-md">5 left</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Card 7: Payment Gateways Donut (Metode Pembayaran DP - 3 cols) -->
+                    <div class="xl:col-span-3 rounded-[22px] border border-[#E4DEC9] bg-[#FBF9F4] p-4 shadow-veylix flex flex-col justify-between">
+                        <div class="flex items-center justify-between mb-2">
+                            <h2 class="text-[13px] font-bold text-stone-800">Kanal Bayar DP</h2>
+                            <button onclick="showToast('Membuka analitik gateway pembayaran', 'info')"
+                                class="inline-flex items-center gap-1 text-[11px] font-medium text-stone-400 hover:text-stone-700 transition">
+                                View all <i data-lucide="arrow-right" class="h-3 w-3"></i>
+                            </button>
+                        </div>
+
+                        <div class="flex items-center justify-between gap-3 my-auto py-1">
+                            <!-- Donut Chart -->
+                            <div class="relative h-24 w-24 shrink-0">
+                                <canvas id="paymentDonut"></canvas>
+                                <div class="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
+                                    <span class="text-xs font-extrabold text-stone-800 leading-none">148 Jt</span>
+                                    <span class="mt-0.5 text-[8.5px] font-medium text-stone-400">Total DP</span>
+                                </div>
+                            </div>
+
+                            <!-- Payment Breakdown -->
+                            <div class="flex-1 space-y-1 text-[10.5px]">
+                                <div class="flex items-center justify-between">
+                                    <span class="flex items-center gap-1.5 font-medium text-stone-600 truncate">
+                                        <span class="h-2 w-2 rounded-xs bg-[#2E86DE] shrink-0"></span> BSI VA Auto
+                                    </span>
+                                    <span class="font-bold text-stone-800 tabular-nums ml-1">52%</span>
+                                </div>
+                                <div class="flex items-center justify-between">
+                                    <span class="flex items-center gap-1.5 font-medium text-stone-600 truncate">
+                                        <span class="h-2 w-2 rounded-xs bg-[#54A0FF] shrink-0"></span> Mandiri/BCA
+                                    </span>
+                                    <span class="font-bold text-stone-800 tabular-nums ml-1">22%</span>
+                                </div>
+                                <div class="flex items-center justify-between">
+                                    <span class="flex items-center gap-1.5 font-medium text-stone-600 truncate">
+                                        <span class="h-2 w-2 rounded-xs bg-[#28B463] shrink-0"></span> QRIS Syariah
+                                    </span>
+                                    <span class="font-bold text-stone-800 tabular-nums ml-1">14%</span>
+                                </div>
+                                <div class="flex items-center justify-between">
+                                    <span class="flex items-center gap-1.5 font-medium text-stone-600 truncate">
+                                        <span class="h-2 w-2 rounded-xs bg-[#E67E45] shrink-0"></span> Struk ATM
+                                    </span>
+                                    <span class="font-bold text-amber-700 tabular-nums ml-1">8%</span>
+                                </div>
+                                <div class="flex items-center justify-between">
+                                    <span class="flex items-center gap-1.5 font-medium text-stone-600 truncate">
+                                        <span class="h-2 w-2 rounded-xs bg-[#A5A198] shrink-0"></span> Lainnya
+                                    </span>
+                                    <span class="font-bold text-stone-800 tabular-nums ml-1">4%</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                </div>
+
+                <!-- ROW 3: QUICK ACTIONS BOTTOM BAR (FLOATING RIBBON VEYLIX STYLE) -->
+                <!-- Menjadi penutup bawah yang rapi tanpa dead whitespace di bawahnya -->
+                <div class="rounded-[22px] border border-[#E4DEC9] bg-[#FBF9F4] px-3.5 py-2.5 shadow-veylix flex flex-wrap items-center gap-2">
+                    <span class="text-[12px] font-bold text-stone-800 px-2 shrink-0">Quick Actions</span>
+
+                    <div class="flex flex-1 flex-wrap items-center gap-2">
+                        <!-- + Daftarkan DP Jamaah -->
+                        <button onclick="openAddJamaahModal()"
+                            class="pastel-mint flex-1 min-w-[130px] flex items-center justify-between rounded-xl px-2.5 py-1.5 text-[11.5px] font-semibold text-stone-800 hover:brightness-95 transition">
+                            <span class="flex items-center gap-1.5">
+                                <span class="flex h-5 w-5 items-center justify-center rounded-lg bg-emerald-500/20 text-emerald-800">
+                                    <i data-lucide="user-plus" class="h-3 w-3"></i>
+                                </span>
+                                + Daftarkan DP Jamaah
+                            </span>
+                            <i data-lucide="chevron-right" class="h-3 w-3 text-stone-400"></i>
+                        </button>
+
+                        <!-- % Buat Promo Paket -->
+                        <button onclick="openPromoModal()"
+                            class="pastel-ice flex-1 min-w-[125px] flex items-center justify-between rounded-xl px-2.5 py-1.5 text-[11.5px] font-semibold text-stone-800 hover:brightness-95 transition">
+                            <span class="flex items-center gap-1.5">
+                                <span class="flex h-5 w-5 items-center justify-center rounded-lg bg-sky-500/20 text-sky-800">
+                                    <i data-lucide="percent" class="h-3 w-3"></i>
+                                </span>
+                                % Buat Promo Paket
+                            </span>
+                            <i data-lucide="chevron-right" class="h-3 w-3 text-stone-400"></i>
+                        </button>
+
+                        <!-- 📦 Kelola Koper & Resi -->
+                        <button onclick="openLogisticsModal()"
+                            class="pastel-amber flex-1 min-w-[130px] flex items-center justify-between rounded-xl px-2.5 py-1.5 text-[11.5px] font-semibold text-stone-800 hover:brightness-95 transition">
+                            <span class="flex items-center gap-1.5">
+                                <span class="flex h-5 w-5 items-center justify-center rounded-lg bg-amber-500/20 text-amber-800">
+                                    <i data-lucide="package" class="h-3 w-3"></i>
+                                </span>
+                                📦 Kelola Koper & Resi
+                            </span>
+                            <i data-lucide="chevron-right" class="h-3 w-3 text-stone-400"></i>
+                        </button>
+
+                        <!-- 📢 Broadcast WA Syiar -->
+                        <button onclick="openBroadcastModal()"
+                            class="pastel-lavender flex-1 min-w-[130px] flex items-center justify-between rounded-xl px-2.5 py-1.5 text-[11.5px] font-semibold text-stone-800 hover:brightness-95 transition">
+                            <span class="flex items-center gap-1.5">
+                                <span class="flex h-5 w-5 items-center justify-center rounded-lg bg-purple-500/20 text-purple-800">
+                                    <i data-lucide="megaphone" class="h-3 w-3"></i>
+                                </span>
+                                📢 Broadcast WA Syiar
+                            </span>
+                            <i data-lucide="chevron-right" class="h-3 w-3 text-stone-400"></i>
+                        </button>
+
+                        <!-- 📊 Laporan 5 Pos -->
+                        <button onclick="switchView('calculator')"
+                            class="pastel-peach flex-1 min-w-[120px] flex items-center justify-between rounded-xl px-2.5 py-1.5 text-[11.5px] font-semibold text-stone-800 hover:brightness-95 transition">
+                            <span class="flex items-center gap-1.5">
+                                <span class="flex h-5 w-5 items-center justify-center rounded-lg bg-rose-500/15 text-rose-800">
+                                    <i data-lucide="pie-chart" class="h-3 w-3"></i>
+                                </span>
+                                📊 Laporan 5 Pos
+                            </span>
+                            <i data-lucide="chevron-right" class="h-3 w-3 text-stone-400"></i>
+                        </button>
+
+                        <!-- ✨ AI Asisten Manasik -->
+                        <button onclick="openAIModal()"
+                            class="pastel-mint flex-1 min-w-[125px] flex items-center justify-between rounded-xl px-2.5 py-1.5 text-[11.5px] font-semibold text-stone-800 hover:brightness-95 transition">
+                            <span class="flex items-center gap-1.5">
+                                <span class="flex h-5 w-5 items-center justify-center rounded-lg bg-emerald-500/20 text-emerald-800">
+                                    <i data-lucide="sparkles" class="h-3 w-3"></i>
+                                </span>
+                                ✨ AI Asisten Manasik
+                            </span>
+                            <i data-lucide="chevron-right" class="h-3 w-3 text-stone-400"></i>
+                        </button>
+                    </div>
+                </div>
+
+            </main>
+
+            <!-- =================================================================== -->
+            <!-- VIEW 3: FINANCE AUDIT WORKBENCH (ZOOM STRUK ATM HIGH RESOLUTION)   -->
+            <!-- =================================================================== -->
+            <main id="view-finance" class="hidden space-y-4">
+                <div class="rounded-[24px] border border-[#E4DEC9] bg-[#FBF9F4] p-6 shadow-veylix">
+                    <div class="flex flex-wrap items-center justify-between gap-3 border-b border-stone-200/80 pb-4">
+                        <div>
+                            <div class="flex items-center gap-2">
+                                <span class="flex h-7 w-7 items-center justify-center rounded-lg bg-amber-100 text-amber-800 font-bold">
+                                    <i data-lucide="scan-search" class="h-4 w-4"></i>
+                                </span>
+                                <h2 class="text-base font-bold text-stone-900">Workbench Verifikasi Struk ATM Manual (Optical Inspection)</h2>
+                            </div>
+                            <p class="text-xs text-stone-500 mt-1">Audit keaslian bukti transfer bank manual sebelum auto-split dana Rp 1.000.000 dieksekusi</p>
+                        </div>
+                        <div class="flex items-center gap-2">
+                            <span class="rounded-full bg-amber-100 px-3 py-1 text-xs font-bold text-amber-800">3 Menunggu Verifikasi</span>
+                            <button onclick="switchView('executive')" class="rounded-xl border border-stone-200 bg-white px-3 py-1 text-xs font-semibold text-stone-700 hover:bg-stone-50">Tutup</button>
+                        </div>
+                    </div>
+
+                    <!-- Split Pane: Image Viewer (Left) & Metadata Inspection Form (Right) -->
+                    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 mt-5">
+
+                        <!-- Left Optical Viewer with Zoom Controls (7 cols) -->
+                        <div class="lg:col-span-7 flex flex-col gap-3">
+                            <div class="flex items-center justify-between bg-stone-100/80 rounded-xl p-2 px-3 text-xs text-stone-600">
+                                <div class="flex items-center gap-2 font-medium">
+                                    <span>Zoom: <strong id="zoom-level">150%</strong></span>
+                                    <span>|</span>
+                                    <span>Rotasi: <strong id="rot-level">0°</strong></span>
+                                </div>
+                                <div class="flex items-center gap-1.5">
+                                    <button onclick="adjustZoom(-25)" class="h-7 w-7 rounded-lg bg-white border border-stone-200 font-bold hover:bg-stone-50">-</button>
+                                    <button onclick="adjustZoom(25)" class="h-7 w-7 rounded-lg bg-white border border-stone-200 font-bold hover:bg-stone-50">+</button>
+                                    <button onclick="rotateReceipt()" class="h-7 px-2 rounded-lg bg-white border border-stone-200 font-medium hover:bg-stone-50 flex items-center gap-1">
+                                        <i data-lucide="rotate-cw" class="h-3 w-3"></i> 90°
+                                    </button>
+                                    <button onclick="resetReceipt()" class="h-7 px-2 rounded-lg bg-white border border-stone-200 font-medium hover:bg-stone-50">Reset</button>
+                                </div>
+                            </div>
+
+                            <!-- Image Container -->
+                            <div class="relative overflow-hidden rounded-2xl border-2 border-dashed border-[#DFD7C5] bg-[#EAE4D6]/50 h-[380px] flex items-center justify-center">
+                                <!-- Realistic Simulated Struk ATM Card -->
+                                <div id="receipt-preview" class="transition-transform duration-200 origin-center bg-white p-5 rounded-lg shadow-md border border-stone-300 w-64 text-[10px] font-mono leading-relaxed scale-125 select-none">
+                                    <div class="text-center border-b border-dashed border-stone-300 pb-2 mb-2">
+                                        <p class="font-bold text-xs">ATM BANK SYARIAH INDONESIA</p>
+                                        <p>KC JAKARTA TIMUR</p>
+                                        <p>TGL: 24/11/2026 14:28:10</p>
+                                    </div>
+                                    <div class="space-y-1">
+                                        <p>NO RESI : 092837162</p>
+                                        <p>DARI : 521098231 (SITI AMINAH)</p>
+                                        <p>KE   : 7129938124 (PT ANIDAR UTAMA)</p>
+                                        <p class="font-bold text-stone-900 text-xs my-1">JUMLAH : RP 1.000.000,00</p>
+                                        <p>BERITA : DP UMROH SITI AMINAH</p>
+                                        <p>STATUS : TRANSAKSI BERHASIL</p>
+                                    </div>
+                                    <div class="text-center border-t border-dashed border-stone-300 pt-2 mt-2 text-[9px] text-stone-500">
+                                        <p>SIMPAN STRUK INI SEBAGAI</p>
+                                        <p>BUKTI PEMBAYARAN RESMI</p>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Right Inspection & Approval Pane (5 cols) -->
+                        <div class="lg:col-span-5 flex flex-col justify-between bg-white rounded-2xl border border-[#DFD7C5] p-5">
+                            <div class="space-y-3.5 text-xs">
+                                <h3 class="font-bold text-sm text-stone-900 border-b border-stone-100 pb-2">Data Pembanding Transaksi</h3>
+
+                                <div class="space-y-2">
+                                    <div>
+                                        <label class="text-stone-400 text-[10px] uppercase font-bold">Nama Calon Jamaah</label>
+                                        <input type="text" readonly value="Hj. Siti Aminah" class="w-full font-bold text-stone-800 bg-stone-50 rounded-lg p-2 border border-stone-200" />
+                                    </div>
+                                    <div class="grid grid-cols-2 gap-2">
+                                        <div>
+                                            <label class="text-stone-400 text-[10px] uppercase font-bold">Nominal Transfer</label>
+                                            <input type="text" readonly value="Rp 1.000.000" class="w-full font-extrabold text-emerald-700 bg-emerald-50 rounded-lg p-2 border border-emerald-200" />
+                                        </div>
+                                        <div>
+                                            <label class="text-stone-400 text-[10px] uppercase font-bold">Bank Pengirim</label>
+                                            <input type="text" readonly value="BSI (Bank Syariah)" class="w-full font-medium text-stone-800 bg-stone-50 rounded-lg p-2 border border-stone-200" />
+                                        </div>
+                                    </div>
+                                    <div>
+                                        <label class="text-stone-400 text-[10px] uppercase font-bold">Mitra Sponsor Langsung</label>
+                                        <input type="text" readonly value="Ustadz Mansur (PB-0192) · Syariah Approved" class="w-full font-medium text-stone-800 bg-stone-50 rounded-lg p-2 border border-stone-200" />
+                                    </div>
+                                    <div class="rounded-xl bg-amber-50 p-2.5 border border-amber-200 text-[11px] text-amber-900">
+                                        <p class="font-bold flex items-center gap-1"><i data-lucide="shield-alert" class="h-3.5 w-3.5 text-amber-700"></i> Ketentuan Auto-Split:</p>
+                                        <p class="mt-0.5 text-stone-600">Saat disetujui, sistem otomatis mendistribusikan Rp 1.000.000 ke: Ujroh Sponsor (Rp 250k), Upline G2-G5, Tabungan (Rp 100k), Starter Kit (Rp 300k), & Reward Pool (Rp 50k).</p>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="pt-4 border-t border-stone-100 flex gap-2">
+                                <button onclick="showToast('Struk ditolak: Jamaah akan dikirimi notifikasi untuk upload ulang', 'info')"
+                                    class="flex-1 rounded-xl border border-rose-300 bg-rose-50 py-2.5 font-bold text-rose-700 hover:bg-rose-100 text-xs">
+                                    Tolak Struk
+                                </button>
+                                <button onclick="approveReceipt()"
+                                    class="flex-1 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-700 py-2.5 font-bold text-white shadow-xs hover:brightness-105 text-xs">
+                                    ✓ Setujui & Auto-Split 5 Pos
+                                </button>
+                            </div>
+                        </div>
+
+                    </div>
+                </div>
+            </main>
+
+            <!-- =================================================================== -->
+            <!-- VIEW 4: GENEALOGY BLIND TREE (SUPER ADMIN VS MITRA SYIAR SECURITY)  -->
+            <!-- =================================================================== -->
+            <main id="view-genealogy" class="hidden space-y-4">
+                <div class="rounded-[24px] border border-[#E4DEC9] bg-[#FBF9F4] p-6 shadow-veylix">
+                    <div class="flex flex-wrap items-center justify-between gap-3 border-b border-stone-200/80 pb-4">
+                        <div>
+                            <div class="flex items-center gap-2">
+                                <span class="flex h-7 w-7 items-center justify-center rounded-lg bg-purple-100 text-purple-800 font-bold">
+                                    <i data-lucide="network" class="h-4 w-4"></i>
+                                </span>
+                                <h2 class="text-base font-bold text-stone-900">Pohon Jaringan Multi-Tier & Kebijakan Blind Tree</h2>
+                            </div>
+                            <p class="text-xs text-stone-500 mt-1">Simulasi keamanan: Super Admin di HQ dapat memantau seluruh pohon, sedangkan Mitra Syiar di smartphone dilindungi dengan Blind Tree</p>
+                        </div>
+
+                        <!-- Toggle Role Simulasi -->
+                        <div class="flex items-center gap-2 bg-[#EAE4D6] p-1 rounded-xl text-xs font-bold">
+                            <button id="role-superadmin-btn" onclick="toggleTreeRole('admin')"
+                                class="rounded-lg bg-white px-3 py-1.5 text-stone-900 shadow-xs">
+                                Mode Super Admin HQ
+                            </button>
+                            <button id="role-mitra-btn" onclick="toggleTreeRole('mitra')"
+                                class="rounded-lg px-3 py-1.5 text-stone-600 hover:text-stone-900">
+                                Mode Mitra Syiar (Blind Tree)
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- TREE CONTENT CONTAINER -->
+                    <div id="tree-admin-view" class="mt-6 flex flex-col items-center">
+                        <p class="text-xs font-semibold text-stone-600 mb-4 bg-amber-100/70 border border-amber-200 px-3 py-1 rounded-full">
+                            Tampilan Super Admin: Visualisasi Lengkap Struktur Upline-Downline Multi-Tier
+                        </p>
+
+                        <!-- Tree Diagram Mockup -->
+                        <div class="w-full max-w-2xl flex flex-col items-center space-y-4">
+                            <!-- Tier 1: General Manager -->
+                            <div class="flex flex-col items-center">
+                                <div class="rounded-2xl border-2 border-amber-400 bg-white p-3 shadow-md flex items-center gap-3 w-64">
+                                    <div class="flex h-9 w-9 items-center justify-center rounded-xl bg-amber-100 text-amber-800 font-black">GM</div>
+                                    <div>
+                                        <p class="text-xs font-bold text-stone-900">H. Ahmad Fauzi</p>
+                                        <p class="text-[10px] text-emerald-700 font-bold">General Manager · Alumni Ka'bah ✓</p>
+                                    </div>
+                                </div>
+                                <div class="h-6 w-0.5 bg-stone-300"></div>
+                            </div>
+
+                            <!-- Tier 2: Manager & KD -->
+                            <div class="grid grid-cols-2 gap-8 w-full max-w-lg">
+                                <div class="flex flex-col items-center">
+                                    <div class="rounded-xl border border-stone-300 bg-white p-2.5 shadow-xs flex items-center gap-2.5 w-full">
+                                        <div class="flex h-8 w-8 items-center justify-center rounded-lg bg-sky-100 text-sky-800 font-bold text-xs">ME</div>
+                                        <div class="truncate">
+                                            <p class="text-xs font-bold text-stone-900 truncate">Hj. Nurul Hidayah</p>
+                                            <p class="text-[10px] text-stone-500">Manager Exec (Jabar)</p>
+                                        </div>
+                                    </div>
+                                    <div class="h-6 w-0.5 bg-stone-300"></div>
+                                </div>
+                                <div class="flex flex-col items-center">
+                                    <div class="rounded-xl border border-stone-300 bg-white p-2.5 shadow-xs flex items-center gap-2.5 w-full">
+                                        <div class="flex h-8 w-8 items-center justify-center rounded-lg bg-purple-100 text-purple-800 font-bold text-xs">KD</div>
+                                        <div class="truncate">
+                                            <p class="text-xs font-bold text-stone-900 truncate">Ustadz Mansur</p>
+                                            <p class="text-[10px] text-stone-500">Kepala Daerah (Jatim)</p>
+                                        </div>
+                                    </div>
+                                    <div class="h-6 w-0.5 bg-stone-300"></div>
+                                </div>
+                            </div>
+
+                            <!-- Tier 3: Pensyiar Baitullah & Jamaah Direct -->
+                            <div class="grid grid-cols-4 gap-2 w-full text-center">
+                                <div class="rounded-lg bg-emerald-50 border border-emerald-200 p-2 text-[10px]">
+                                    <p class="font-bold text-emerald-900">PB-0192</p>
+                                    <p class="text-stone-600">Ahmad Subhan</p>
+                                    <p class="font-bold text-emerald-700 mt-1">14 Jamaah</p>
+                                </div>
+                                <div class="rounded-lg bg-emerald-50 border border-emerald-200 p-2 text-[10px]">
+                                    <p class="font-bold text-emerald-900">PB-0193</p>
+                                    <p class="text-stone-600">dr. Farhan</p>
+                                    <p class="font-bold text-emerald-700 mt-1">9 Jamaah</p>
+                                </div>
+                                <div class="rounded-lg bg-emerald-50 border border-emerald-200 p-2 text-[10px]">
+                                    <p class="font-bold text-emerald-900">PB-0194</p>
+                                    <p class="text-stone-600">H. Rahmat</p>
+                                    <p class="font-bold text-emerald-700 mt-1">18 Jamaah</p>
+                                </div>
+                                <div class="rounded-lg bg-emerald-50 border border-emerald-200 p-2 text-[10px]">
+                                    <p class="font-bold text-emerald-900">PB-0195</p>
+                                    <p class="text-stone-600">Hj. Maryam</p>
+                                    <p class="font-bold text-emerald-700 mt-1">11 Jamaah</p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- BLIND TREE SHIELDED VIEW FOR MITRA -->
+                    <div id="tree-mitra-view" class="hidden mt-6 flex flex-col items-center">
+                        <div class="rounded-2xl border-2 border-emerald-400 bg-emerald-50/60 p-6 max-w-lg text-center">
+                            <div class="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-emerald-600 text-white shadow-sm mb-3">
+                                <i data-lucide="shield-check" class="h-6 w-6"></i>
+                            </div>
+                            <h3 class="text-base font-bold text-stone-900">Privasi Blind Tree Syariah Aktif</h3>
+                            <p class="text-xs text-stone-600 mt-1">Sesuai SOP Syariat Anidar Travel, mitra dilarang melihat struktur pohon ke bawah demi menjaga ukhuwah dan mencegah pembajakan mitra.</p>
+
+                            <div class="mt-4 grid grid-cols-2 gap-3 bg-white p-3 rounded-xl border border-emerald-200">
+                                <div>
+                                    <p class="text-[10px] text-stone-400 font-bold uppercase">Saldo Dompet Ujroh</p>
+                                    <p class="text-base font-black text-emerald-700">Rp 4.250.000</p>
+                                </div>
+                                <div>
+                                    <p class="text-[10px] text-stone-400 font-bold uppercase">Sponsor Langsung</p>
+                                    <p class="text-base font-black text-stone-800">17 Jamaah</p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                </div>
+            </main>
+
+            <!-- =================================================================== -->
+            <!-- VIEW 5: KALKULATOR SIMULASI 5 POS ZERO-DEFICIT                     -->
+            <!-- =================================================================== -->
+            <main id="view-calculator" class="hidden space-y-4">
+                <div class="rounded-[24px] border border-[#E4DEC9] bg-[#FBF9F4] p-6 shadow-veylix">
+                    <div class="flex flex-wrap items-center justify-between gap-3 border-b border-stone-200/80 pb-4">
+                        <div>
+                            <div class="flex items-center gap-2">
+                                <span class="flex h-7 w-7 items-center justify-center rounded-lg bg-emerald-100 text-emerald-800 font-bold">
+                                    <i data-lucide="calculator" class="h-4 w-4"></i>
+                                </span>
+                                <h2 class="text-base font-bold text-stone-900">Simulasi Interaktif Pembagian 5 Pos Dana (Zero-Deficit)</h2>
+                            </div>
+                            <p class="text-xs text-stone-500 mt-1">Uji coba komparasi Model A (Upline Standar) vs Model B (Upline Upgrade) dengan total pas Rp 1.000.000 tanpa defisit</p>
+                        </div>
+
+                        <!-- Model Selector Buttons -->
+                        <div class="flex items-center gap-2">
+                            <button id="calc-model-a" onclick="switchCalcModel('A')"
+                                class="rounded-xl bg-amber-400 px-3.5 py-1.5 text-xs font-bold text-stone-900 shadow-xs">
+                                Model A (Starter Kit Rp 350k)
+                            </button>
+                            <button id="calc-model-b" onclick="switchCalcModel('B')"
+                                class="rounded-xl border border-stone-300 bg-white px-3.5 py-1.5 text-xs font-semibold text-stone-700 hover:bg-stone-50">
+                                Model B (Executive Upgrade Rp 200k)
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Calculator Table & Balance Breakdown -->
+                    <div class="mt-6 grid grid-cols-1 lg:grid-cols-12 gap-6">
+
+                        <!-- Left Table (8 cols) -->
+                        <div class="lg:col-span-8 rounded-2xl bg-white border border-[#DFD7C5] p-4">
+                            <h3 class="text-xs font-bold uppercase tracking-wider text-stone-500 mb-3" id="calc-title">
+                                Rincian Alokasi Dana: Model A (Standar)
+                            </h3>
+
+                            <div class="overflow-x-auto">
+                                <table class="w-full text-left text-xs">
+                                    <thead>
+                                        <tr class="border-b border-stone-200 text-stone-400 font-bold uppercase text-[10px]">
+                                            <th class="pb-2">Pos Keuangan</th>
+                                            <th class="pb-2">Penerima Alokasi</th>
+                                            <th class="pb-2 text-right">Nominal (Rp)</th>
+                                            <th class="pb-2 text-right">Persentase</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="calc-table-body" class="divide-y divide-stone-100 font-medium text-stone-700">
+                                        <!-- Rendered dynamically -->
+                                    </tbody>
+                                    <tfoot>
+                                        <tr class="border-t-2 border-stone-800 font-black text-stone-900 text-sm">
+                                            <td colspan="2" class="pt-3">TOTAL ALOKASI (ZERO-DEFICIT)</td>
+                                            <td class="pt-3 text-right text-emerald-800" id="calc-total-nominal">Rp 1.000.000</td>
+                                            <td class="pt-3 text-right text-emerald-800">100.0%</td>
+                                        </tr>
+                                    </tfoot>
+                                </table>
+                            </div>
+                        </div>
+
+                        <!-- Right Summary & Verification Badge (4 cols) -->
+                        <div class="lg:col-span-4 flex flex-col justify-between rounded-2xl bg-[#EAE4D6]/60 border border-[#DFD7C5] p-5">
+                            <div>
+                                <span class="rounded-full bg-emerald-100 text-emerald-800 px-2.5 py-0.5 text-[10px] font-bold">
+                                    Matematika Syariah Terkunci
+                                </span>
+                                <h4 class="mt-2 text-base font-extrabold text-stone-900">Garansi Zero-Deficit</h4>
+                                <p class="text-xs text-stone-600 mt-1 leading-relaxed">
+                                    Setiap rupiah yang dikeluarkan untuk Ujroh Jaringan berjenjang (G1 hingga G5) disubsidi silang secara otomatis dari pos Merchandise Starter Kit, sehingga kas utama perusahaan tidak pernah defisit 1 rupiah pun.
+                                </p>
+                            </div>
+
+                            <div class="mt-4 pt-3 border-t border-stone-300">
+                                <div class="flex items-center justify-between text-xs font-bold">
+                                    <span class="text-stone-600">Status Saldo Perusahaan:</span>
+                                    <span class="text-emerald-700">Surplus Terjaga ✓</span>
+                                </div>
+                            </div>
+                        </div>
+
+                    </div>
+                </div>
+            </main>
+
+            <!-- =================================================================== -->
+            <!-- VIEW 6: PWA MOBILE VIEW (SMARTPHONE SIMULATION)                     -->
+            <!-- =================================================================== -->
+            <main id="view-mobile" class="hidden space-y-4">
+                <div class="rounded-[24px] border border-[#E4DEC9] bg-[#FBF9F4] p-6 shadow-veylix">
+                    <div class="flex items-center justify-between border-b border-stone-200/80 pb-4">
+                        <div>
+                            <h2 class="text-base font-bold text-stone-900">Simulasi Mobile PWA Anidar Travel</h2>
+                            <p class="text-xs text-stone-500">Tampilan responsif satu tangan (*thumb-zone friendly*) untuk Mitra Syiar & Jamaah</p>
+                        </div>
+                        <button onclick="switchView('executive')" class="rounded-xl border border-stone-200 bg-white px-3 py-1 text-xs font-semibold text-stone-700">Kembali ke Desktop</button>
+                    </div>
+
+                    <!-- Realistic Mobile Phone Mockup Center -->
+                    <div class="flex justify-center my-6">
+                        <div class="w-[360px] h-[720px] rounded-[44px] border-8 border-stone-800 bg-[#EFECE3] shadow-2xl overflow-hidden flex flex-col relative">
+
+                            <!-- Phone Notch / Dynamic Island -->
+                            <div class="h-6 bg-stone-800 w-36 mx-auto rounded-b-xl flex items-center justify-center">
+                                <div class="h-2.5 w-2.5 rounded-full bg-stone-950"></div>
+                            </div>
+
+                            <!-- Mobile App Header -->
+                            <div class="p-4 bg-[#EAE4D6] border-b border-[#E2DAC8] flex items-center justify-between">
+                                <div class="flex items-center gap-2">
+                                    <div class="flex h-8 w-8 items-center justify-center rounded-xl bg-amber-400 font-black text-stone-900 text-xs">AT</div>
+                                    <div>
+                                        <p class="text-xs font-bold text-stone-900">Anidar Mobile</p>
+                                        <p class="text-[9px] text-emerald-700 font-semibold">Alumni Umroh Verified ✓</p>
+                                    </div>
+                                </div>
+                                <i data-lucide="bell" class="h-4 w-4 text-stone-600"></i>
+                            </div>
+
+                            <!-- Mobile Scrollable Body -->
+                            <div class="flex-1 overflow-y-auto p-4 space-y-3.5 text-xs">
+                                <!-- Saldo Ujroh Card -->
+                                <div class="rounded-2xl bg-gradient-to-br from-amber-400 via-amber-300 to-amber-200 p-4 text-stone-900 shadow-sm">
+                                    <p class="text-[10px] font-bold uppercase tracking-wider text-amber-900">Dompet Ujroh Syariah</p>
+                                    <h3 class="text-xl font-extrabold mt-1">Rp 4.250.000</h3>
+                                    <div class="mt-3 flex gap-2">
+                                        <button onclick="openPayoutModal()" class="flex-1 bg-stone-900 text-white rounded-xl py-1.5 text-[11px] font-bold">Tarik Dana</button>
+                                        <button onclick="showToast('Riwayat Ujroh telah dibuka', 'info')" class="flex-1 bg-white/80 text-stone-900 rounded-xl py-1.5 text-[11px] font-bold">Riwayat</button>
+                                    </div>
+                                </div>
+
+                                <!-- Doa Manasik Audio Widget -->
+                                <div class="rounded-2xl bg-white p-3 border border-stone-200 shadow-2xs">
+                                    <div class="flex items-center justify-between">
+                                        <span class="font-bold text-stone-800 text-[11px]">Audio Doa Tawaf (Offline)</span>
+                                        <span class="rounded bg-emerald-100 px-1.5 py-0.5 text-[9px] font-bold text-emerald-800">Tersimpan</span>
+                                    </div>
+                                    <p class="font-arabic text-right text-base my-2 text-stone-800">سُبْحَانَ اللَّهِ وَالْحَمْدُ لِلَّهِ وَلاَ إِلَهَ إِلاَّ اللَّهُ</p>
+                                    <button onclick="showToast('Memutar Audio Doa Manasik...', 'success')" class="w-full bg-[#EAE4D6] py-1.5 rounded-lg font-bold text-stone-800 text-[10px] flex items-center justify-center gap-1.5">
+                                        <i data-lucide="play" class="h-3 w-3 fill-stone-800"></i> Putar Audio Doa
+                                    </button>
+                                </div>
+
+                                <!-- Paket Umroh Promo -->
+                                <div class="rounded-2xl bg-white p-3 border border-stone-200 shadow-2xs">
+                                    <span class="font-bold text-stone-800 text-[11px]">Paket Reguler 9H (Bintang 5)</span>
+                                    <p class="text-[10px] text-stone-500 mt-0.5">Hotel Makkah: Hilton Towers (50m ke Haram)</p>
+                                    <div class="mt-2 flex items-center justify-between">
+                                        <span class="font-extrabold text-emerald-700">DP Rp 1 Jt</span>
+                                        <button onclick="openAddJamaahModal()" class="bg-amber-400 text-stone-900 font-bold px-2.5 py-1 rounded-lg text-[10px]">Daftar</button>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Mobile Bottom Navigation Bar -->
+                            <div class="h-14 bg-white border-t border-stone-200 flex items-center justify-around px-2 text-stone-500">
+                                <button class="flex flex-col items-center gap-0.5 text-amber-600 font-bold text-[9px]">
+                                    <i data-lucide="home" class="h-4 w-4"></i> Beranda
+                                </button>
+                                <button class="flex flex-col items-center gap-0.5 text-[9px]">
+                                    <i data-lucide="compass" class="h-4 w-4"></i> Manasik
+                                </button>
+                                <button onclick="openAddJamaahModal()" class="flex h-10 w-10 -mt-5 items-center justify-center rounded-full bg-amber-400 text-stone-900 shadow-md">
+                                    <i data-lucide="plus" class="h-5 w-5 stroke-[2.5]"></i>
+                                </button>
+                                <button class="flex flex-col items-center gap-0.5 text-[9px]">
+                                    <i data-lucide="wallet" class="h-4 w-4"></i> Dompet
+                                </button>
+                                <button class="flex flex-col items-center gap-0.5 text-[9px]">
+                                    <i data-lucide="user" class="h-4 w-4"></i> Akun
+                                </button>
+                            </div>
+
+                        </div>
+                    </div>
+                </div>
+            </main>
+
+        </div>
+    </div>
+
+    <!-- =================================================================== -->
+    <!-- MODALS: DAFTAR JAMAAH | AUDIT STRUK | PAYOUT UJROH                  -->
+    <!-- =================================================================== -->
+
+    <!-- MODAL 1: DAFTAR DP JAMAAH BARU -->
+    <div id="add-jamaah-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-stone-900/40 p-4 backdrop-blur-xs">
+        <div class="w-full max-w-md rounded-[24px] border border-[#E4DEC9] bg-[#FBF9F4] p-6 shadow-xl">
+            <div class="flex items-center justify-between border-b border-stone-200/80 pb-3.5">
+                <div class="flex items-center gap-2.5">
+                    <span class="flex h-8 w-8 items-center justify-center rounded-xl bg-[#FDE488] text-stone-800">
+                        <i data-lucide="user-plus" class="h-4 w-4"></i>
+                    </span>
+                    <h3 class="text-base font-bold text-stone-800">Pendaftaran DP Jamaah Baru</h3>
+                </div>
+                <button onclick="closeAddJamaahModal()" class="rounded-lg p-1 text-stone-400 hover:bg-stone-200/60 hover:text-stone-700">
+                    <i data-lucide="x" class="h-4 w-4"></i>
+                </button>
+            </div>
+            <form onsubmit="handleAddJamaah(event)" class="mt-4 space-y-3.5">
+                <div>
+                    <label class="block text-xs font-semibold text-stone-600">Nama Lengkap Jamaah Sesuai KTP</label>
+                    <input type="text" id="new-jamaah-name" required placeholder="Contoh: Hj. Siti Rahmawati"
+                        class="mt-1 w-full rounded-xl border border-[#DFD7C5] bg-white px-3.5 py-2 text-xs text-stone-800 focus:border-amber-400 focus:outline-none" />
+                </div>
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-semibold text-stone-600">Paket Pilihan</label>
+                        <select id="new-package" class="mt-1 w-full rounded-xl border border-[#DFD7C5] bg-white px-3 py-2 text-xs text-stone-800 focus:border-amber-400 focus:outline-none">
+                            <option value="Reguler 9H">Reguler 9H (Rp 28,5 Jt)</option>
+                            <option value="Ramadhan VIP">Ramadhan VIP (Rp 38,5 Jt)</option>
+                            <option value="Syawal Hemat">Syawal Hemat (Rp 26 Jt)</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-stone-600">Nominal DP</label>
+                        <input type="text" readonly value="Rp 1.000.000"
+                            class="mt-1 w-full rounded-xl border border-[#DFD7C5] bg-stone-100 px-3.5 py-2 text-xs font-bold text-emerald-800" />
+                    </div>
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-stone-600">Mitra Sponsor Langsung (PB)</label>
+                    <input type="text" id="new-sponsor" required value="Ustadz Mansur (PB-0192)"
+                        class="mt-1 w-full rounded-xl border border-[#DFD7C5] bg-white px-3.5 py-2 text-xs text-stone-800 focus:border-amber-400 focus:outline-none" />
+                </div>
+                <div class="pt-2 flex justify-end gap-2">
+                    <button type="button" onclick="closeAddJamaahModal()"
+                        class="rounded-xl border border-stone-200 bg-white px-4 py-2 text-xs font-semibold text-stone-600 hover:bg-stone-50">Batal</button>
+                    <button type="submit"
+                        class="rounded-xl bg-[#F5C84C] px-4 py-2 text-xs font-bold text-stone-900 shadow-xs hover:bg-[#EBB935]">
+                        Simpan & Split 5 Pos
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- MODAL 2: PAYOUT UJROH (DENGAN SYARIAH GATE ALUMNI UMROH) -->
+    <div id="payout-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-stone-900/40 p-4 backdrop-blur-xs">
+        <div class="w-full max-w-md rounded-[24px] border border-[#E4DEC9] bg-[#FBF9F4] p-6 shadow-xl">
+            <div class="flex items-center justify-between border-b border-stone-200/80 pb-3">
+                <div class="flex items-center gap-2">
+                    <span class="flex h-8 w-8 items-center justify-center rounded-xl bg-emerald-100 text-emerald-800 font-bold">
+                        <i data-lucide="wallet" class="h-4 w-4"></i>
+                    </span>
+                    <h3 class="text-base font-bold text-stone-800">Pencairan Ujroh 24/7 (Syariah Gate)</h3>
+                </div>
+                <button onclick="closePayoutModal()" class="rounded-lg p-1 text-stone-400 hover:bg-stone-100">
+                    <i data-lucide="x" class="h-4 w-4"></i>
+                </button>
+            </div>
+            <div class="mt-4 space-y-3.5 text-xs">
+                <div class="rounded-xl bg-emerald-50 p-3 border border-emerald-200 text-emerald-900">
+                    <p class="font-bold flex items-center gap-1.5"><i data-lucide="award" class="h-4 w-4 text-emerald-700"></i> Syariat Syiar Compliance Verified</p>
+                    <p class="text-[11px] text-stone-600 mt-1">Mitra berstatus <strong>Alumni Umroh Verified</strong> berhak mencairkan saldo ujroh kapan saja (24/7 real-time transfer via BI-FAST).</p>
+                </div>
+                <div>
+                    <label class="font-semibold text-stone-600">Saldo Dompet Ujroh Siap Tarik</label>
+                    <p class="text-xl font-extrabold text-stone-900 mt-1">Rp 4.250.000</p>
+                </div>
+                <div>
+                    <label class="font-semibold text-stone-600">Nominal Penarikan</label>
+                    <input type="number" min="100000" max="4250000" step="50000" value="4000000"
+                        class="mt-1 w-full rounded-xl border border-stone-300 p-2.5 font-bold text-stone-800" />
+                </div>
+                <div>
+                    <label class="font-semibold text-stone-600">Rekening Tujuan</label>
+                    <input type="text" readonly value="BSI - 7120984124 a.n Ustadz Mansur"
+                        class="mt-1 w-full rounded-xl border border-stone-200 bg-stone-100 p-2 text-stone-700" />
+                </div>
+                <div class="pt-2 flex justify-end gap-2">
+                    <button onclick="closePayoutModal()" class="rounded-xl border border-stone-200 bg-white px-4 py-2 font-semibold text-stone-600">Batal</button>
+                    <button onclick="executePayout()" class="rounded-xl bg-emerald-600 text-white font-bold px-4 py-2 shadow-xs hover:bg-emerald-700">Cairkan Sekarang (BI-FAST)</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    
+    <!-- MODAL 3: BUAT PROMO PAKET UMROH -->
+    <div id="promo-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-stone-900/40 p-4 backdrop-blur-xs">
+        <div class="w-full max-w-md rounded-[22px] border border-[#E4DEC9] bg-[#FBF9F4] p-5 shadow-xl">
+            <div class="flex items-center justify-between border-b border-stone-200/80 pb-3">
+                <div class="flex items-center gap-2">
+                    <span class="flex h-7 w-7 items-center justify-center rounded-xl bg-sky-100 text-sky-800 font-bold">
+                        <i data-lucide="percent" class="h-4 w-4"></i>
+                    </span>
+                    <h3 class="text-[13px] font-bold text-stone-800">Buat Voucher Promo Paket Umroh</h3>
+                </div>
+                <button onclick="closePromoModal()" class="rounded-lg p-1 text-stone-400 hover:bg-stone-200/60">
+                    <i data-lucide="x" class="h-4 w-4"></i>
+                </button>
+            </div>
+            <form onsubmit="handleCreatePromo(event)" class="mt-3.5 space-y-3 text-[11.5px]">
+                <div>
+                    <label class="block font-semibold text-stone-600">Kode Promo Syiar</label>
+                    <input type="text" id="promo-code" required value="SYAWALBERKAH1JT"
+                        class="mt-1 w-full rounded-xl border border-[#DFD7C5] bg-white px-3 py-2 text-[11.5px] font-bold uppercase text-stone-800 focus:outline-none" />
+                </div>
+                <div class="grid grid-cols-2 gap-2.5">
+                    <div>
+                        <label class="block font-semibold text-stone-600">Diskon Potongan</label>
+                        <input type="text" id="promo-discount" value="Rp 1.000.000"
+                            class="mt-1 w-full rounded-xl border border-[#DFD7C5] bg-white px-3 py-2 text-[11.5px] font-bold text-emerald-800" />
+                    </div>
+                    <div>
+                        <label class="block font-semibold text-stone-600">Kuota Voucher</label>
+                        <input type="number" id="promo-quota" value="50" min="5" max="500"
+                            class="mt-1 w-full rounded-xl border border-[#DFD7C5] bg-white px-3 py-2 text-[11.5px] font-bold text-stone-800" />
+                    </div>
+                </div>
+                <div>
+                    <label class="block font-semibold text-stone-600">Berlaku untuk Paket</label>
+                    <select class="mt-1 w-full rounded-xl border border-[#DFD7C5] bg-white px-3 py-2 text-[11.5px] text-stone-800">
+                        <option>Semua Paket Umroh (Syawal & Reguler)</option>
+                        <option>Khusus Umroh Reguler Syawal 9H</option>
+                        <option>Khusus Umroh VIP Ramadhan</option>
+                    </select>
+                </div>
+                <div class="pt-2 flex justify-end gap-2">
+                    <button type="button" onclick="closePromoModal()"
+                        class="rounded-xl border border-stone-200 bg-white px-3.5 py-1.5 font-semibold text-stone-600 hover:bg-stone-50">Batal</button>
+                    <button type="submit"
+                        class="rounded-xl bg-amber-400 px-4 py-1.5 font-bold text-stone-900 shadow-xs hover:bg-amber-500">
+                        Aktifkan Promo
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- MODAL 4: KELOLA KOPER & INPUT RESI LOGISTIK -->
+    <div id="logistics-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-stone-900/40 p-4 backdrop-blur-xs">
+        <div class="w-full max-w-md rounded-[22px] border border-[#E4DEC9] bg-[#FBF9F4] p-5 shadow-xl">
+            <div class="flex items-center justify-between border-b border-stone-200/80 pb-3">
+                <div class="flex items-center gap-2">
+                    <span class="flex h-7 w-7 items-center justify-center rounded-xl bg-amber-100 text-amber-800 font-bold">
+                        <i data-lucide="package" class="h-4 w-4"></i>
+                    </span>
+                    <h3 class="text-[13px] font-bold text-stone-800">Input Resi & Ekspedisi Koper</h3>
+                </div>
+                <button onclick="closeLogisticsModal()" class="rounded-lg p-1 text-stone-400 hover:bg-stone-200/60">
+                    <i data-lucide="x" class="h-4 w-4"></i>
+                </button>
+            </div>
+            <form onsubmit="handleSendResi(event)" class="mt-3.5 space-y-3 text-[11.5px]">
+                <div>
+                    <label class="block font-semibold text-stone-600">Pilih Jamaah Penerima</label>
+                    <select id="resi-jamaah" class="mt-1 w-full rounded-xl border border-[#DFD7C5] bg-white px-3 py-2 text-[11.5px] text-stone-800">
+                        <option value="H. Agus Pratama - Surabaya">H. Agus Pratama (Surabaya, Jatim)</option>
+                        <option value="Hj. Fatimah Zahra - Bandung">Hj. Fatimah Zahra (Bandung, Jabar)</option>
+                        <option value="dr. Farhan - Medan">dr. Farhan (Medan, Sumut)</option>
+                    </select>
+                </div>
+                <div class="grid grid-cols-2 gap-2.5">
+                    <div>
+                        <label class="block font-semibold text-stone-600">Kurir Logistik</label>
+                        <select id="resi-courier" class="mt-1 w-full rounded-xl border border-[#DFD7C5] bg-white px-3 py-2 text-[11.5px] text-stone-800">
+                            <option>SPX Cargo</option>
+                            <option>J&T Cargo</option>
+                            <option>JNE Trucking</option>
+                            <option>Kargo Internal Anidar</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block font-semibold text-stone-600">No. Resi Pengiriman</label>
+                        <input type="text" id="resi-number" required placeholder="SPX991823"
+                            class="mt-1 w-full rounded-xl border border-[#DFD7C5] bg-white px-3 py-2 text-[11.5px] font-bold uppercase text-stone-800" />
+                    </div>
+                </div>
+                <div>
+                    <label class="block font-semibold text-stone-600">Item Starter Kit Dikirim</label>
+                    <div class="mt-1.5 grid grid-cols-2 gap-1.5 text-[10.5px]">
+                        <label class="flex items-center gap-1.5"><input type="checkbox" checked class="rounded text-amber-500" /> Koper Fiber 24"</label>
+                        <label class="flex items-center gap-1.5"><input type="checkbox" checked class="rounded text-amber-500" /> Seragam Batik Anidar</label>
+                        <label class="flex items-center gap-1.5"><input type="checkbox" checked class="rounded text-amber-500" /> Kain Ihram / Mukena</label>
+                        <label class="flex items-center gap-1.5"><input type="checkbox" checked class="rounded text-amber-500" /> Buku Saku & ID Card</label>
+                    </div>
+                </div>
+                <div class="pt-2 flex justify-end gap-2">
+                    <button type="button" onclick="closeLogisticsModal()"
+                        class="rounded-xl border border-stone-200 bg-white px-3.5 py-1.5 font-semibold text-stone-600 hover:bg-stone-50">Batal</button>
+                    <button type="submit"
+                        class="rounded-xl bg-amber-400 px-4 py-1.5 font-bold text-stone-900 shadow-xs hover:bg-amber-500">
+                        Kirim Notifikasi Resi ke WA
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- MODAL 5: BROADCAST WA SYIAR -->
+    <div id="broadcast-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-stone-900/40 p-4 backdrop-blur-xs">
+        <div class="w-full max-w-md rounded-[22px] border border-[#E4DEC9] bg-[#FBF9F4] p-5 shadow-xl">
+            <div class="flex items-center justify-between border-b border-stone-200/80 pb-3">
+                <div class="flex items-center gap-2">
+                    <span class="flex h-7 w-7 items-center justify-center rounded-xl bg-purple-100 text-purple-800 font-bold">
+                        <i data-lucide="megaphone" class="h-4 w-4"></i>
+                    </span>
+                    <h3 class="text-[13px] font-bold text-stone-800">Broadcast WhatsApp Syiar Umroh</h3>
+                </div>
+                <button onclick="closeBroadcastModal()" class="rounded-lg p-1 text-stone-400 hover:bg-stone-200/60">
+                    <i data-lucide="x" class="h-4 w-4"></i>
+                </button>
+            </div>
+            <div class="mt-3.5 space-y-3 text-[11.5px]">
+                <div>
+                    <label class="block font-semibold text-stone-600">Target Penerima Pesan</label>
+                    <select class="mt-1 w-full rounded-xl border border-[#DFD7C5] bg-white px-3 py-2 text-[11.5px] text-stone-800">
+                        <option>Seluruh 148 Calon Jamaah Terdaftar (DP 1 Jt)</option>
+                        <option>Mitra Pensyiar Aktif (PB, KD, M)</option>
+                        <option>Jamaah Belum Terima Koper (5 Resi)</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="block font-semibold text-stone-600">Template Pesan Syiar Resmi</label>
+                    <textarea rows="4" class="mt-1 w-full rounded-xl border border-[#DFD7C5] bg-white p-2.5 text-[11px] text-stone-800 focus:outline-none">Assalamu'alaikum Wr. Wb. Bpk/Ibu Calon Tamu Allah di Anidar Travel. Pendaftaran DP Umroh Rp 1.000.000 Anda telah terverifikasi Zero-Deficit. Starter Kit koper & batik Anda sedang diproses oleh tim logistik. Pantau progres manasik Anda melalui portal resmi Anidar Travel.</textarea>
+                </div>
+                <div class="pt-2 flex justify-end gap-2">
+                    <button onclick="closeBroadcastModal()"
+                        class="rounded-xl border border-stone-200 bg-white px-3.5 py-1.5 font-semibold text-stone-600 hover:bg-stone-50">Tutup</button>
+                    <button onclick="sendBroadcastWA()"
+                        class="rounded-xl bg-emerald-600 px-4 py-1.5 font-bold text-white shadow-xs hover:bg-emerald-700">
+                        Kirim Broadcast Sekarang (WA Gateway)
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL 6: AI ASISTEN MANASIK -->
+    <div id="ai-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-stone-900/40 p-4 backdrop-blur-xs">
+        <div class="w-full max-w-lg rounded-[22px] border border-[#E4DEC9] bg-[#FBF9F4] p-5 shadow-xl">
+            <div class="flex items-center justify-between border-b border-stone-200/80 pb-3">
+                <div class="flex items-center gap-2">
+                    <span class="flex h-7 w-7 items-center justify-center rounded-xl bg-amber-400 text-stone-900 font-bold">
+                        <i data-lucide="sparkles" class="h-4 w-4"></i>
+                    </span>
+                    <h3 class="text-[13px] font-bold text-stone-800">AI Asisten Manasik & Fiqih Umroh Anidar</h3>
+                </div>
+                <button onclick="closeAIModal()" class="rounded-lg p-1 text-stone-400 hover:bg-stone-200/60">
+                    <i data-lucide="x" class="h-4 w-4"></i>
+                </button>
+            </div>
+            <div class="mt-3.5 space-y-3 text-[11.5px]">
+                <div class="h-48 overflow-y-auto space-y-2.5 rounded-xl border border-[#DFD7C5] bg-[#EAE4D6]/30 p-3">
+                    <div class="flex gap-2 text-stone-800">
+                        <span class="h-6 w-6 rounded-lg bg-amber-400 flex items-center justify-center text-[10px] font-bold shrink-0">AI</span>
+                        <div class="bg-white rounded-xl p-2.5 border border-stone-200 shadow-2xs leading-relaxed">
+                            Labbaikallahumma Labbaik! Saya asisten AI Fiqih Umroh Anidar Travel. Ada yang ingin ditanyakan seputar rukun umroh, tata cara ihram, atau persiapan fisik jamaah lansia?
+                        </div>
+                    </div>
+                </div>
+                <div class="flex gap-2">
+                    <input type="text" id="ai-query-input" placeholder="Tanyakan seputar miqat, dam, atau jadwal manasik..."
+                        class="flex-1 rounded-xl border border-[#DFD7C5] bg-white px-3 py-2 text-[11.5px] text-stone-800 focus:outline-none" />
+                    <button onclick="askAIManasik()" class="rounded-xl bg-amber-400 px-4 py-2 font-bold text-stone-900 hover:bg-amber-500">
+                        Kirim
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- JAVASCRIPT LOGIC & DATA STORES -->
+    <script>
+        lucide.createIcons();
+
+        
+        // Data Transaksi DP Jamaah (Recent Sales)
+        let recentSales = [
+            { id: '#AT83291', customer: 'Hj. Siti Aminah', sponsor: 'Ustadz Mansur (PB)', items: 'DP Umroh 1 Jt', amount: 'Rp 1.000.000', status: 'Paid', time: '12m ago', rowClass: 'pastel-mint' },
+            { id: '#AT83290', customer: 'dr. Bambang Irawan', sponsor: 'Hj. Nurul (KD)', items: 'DP Umroh 1 Jt', amount: 'Rp 1.000.000', status: 'Paid', time: '45m ago', rowClass: 'pastel-ice' },
+            { id: '#AT83289', customer: 'H. Agus Pratama', sponsor: 'Ahmad Subhan (PB)', items: 'DP Umroh 1 Jt', amount: 'Rp 1.000.000', status: 'Paid', time: '2h ago', rowClass: 'pastel-amber' },
+            { id: '#AT83288', customer: 'Hj. Fatimah Zahra', sponsor: 'dr. Farhan (PB)', items: 'DP Umroh 1 Jt', amount: 'Rp 1.000.000', status: 'Paid', time: '4h ago', rowClass: 'pastel-peach' },
+            { id: '#AT83287', customer: 'H. Hendra Wijaya', sponsor: 'Ustadz Mansur (PB)', items: 'DP Umroh 1 Jt', amount: 'Rp 1.000.000', status: 'Paid', time: '1d ago', rowClass: 'pastel-mint' },
+            { id: '#AT83286', customer: 'Ibu Ratna Dewi', sponsor: 'Hj. Maryam (PB)', items: 'DP Umroh 1 Jt', amount: 'Rp 1.000.000', status: 'Paid', time: '1d ago', rowClass: 'pastel-ice' },
+            { id: '#AT83285', customer: 'H. Lukman Hakim', sponsor: 'H. Rahmat (PB)', items: 'DP Umroh 1 Jt', amount: 'Rp 1.000.000', status: 'Paid', time: '2d ago', rowClass: 'pastel-lavender' }
+        ];
+
+        // Data Pelacakan Koper Ekspedisi
+        let recentDeliveries = [
+            { tracking: 'SPX88291', customer: 'H. Subhan', dest: 'Surabaya, Jatim', status: 'Out for delivery', eta: 'Hari Ini', rowClass: 'pastel-mint', badgeClass: 'bg-emerald-100 text-emerald-800' },
+            { tracking: 'SPX88290', customer: 'Hj. Maryam', dest: 'Bandung, Jabar', status: 'In transit', eta: '28 Nov', rowClass: 'pastel-ice', badgeClass: 'bg-sky-100 text-sky-800' },
+            { tracking: 'SPX88289', customer: 'dr. Farhan', dest: 'Medan, Sumut', status: 'Delivered', eta: '27 Nov', rowClass: 'pastel-lavender', badgeClass: 'bg-emerald-100 text-emerald-800' },
+            { tracking: 'SPX88288', customer: 'H. Agus', dest: 'Makassar, Sulsel', status: 'In transit', eta: '27 Nov', rowClass: 'pastel-peach', badgeClass: 'bg-sky-100 text-sky-800' },
+            { tracking: 'SPX88287', customer: 'Hj. Siti', dest: 'Semarang, Jateng', status: 'Delivered', eta: '26 Nov', rowClass: 'pastel-mint', badgeClass: 'bg-emerald-100 text-emerald-800' }
+        ];
+
+        let salesPage = 1;
+        let delivPage = 1;
+
+                // Render Sales Table (Screenshot 1)
+        function renderSales() {
+            const query = (document.getElementById('global-search') ? document.getElementById('global-search').value : '').toLowerCase();
+            const filtered = recentSales.filter(s =>
+                s.id.toLowerCase().includes(query) ||
+                s.customer.toLowerCase().includes(query) ||
+                s.sponsor.toLowerCase().includes(query)
+            );
+
+            const perPage = 4;
+            const start = (salesPage - 1) * perPage;
+            const slice = filtered.slice(start, start + perPage);
+
+            const container = document.getElementById('recent-sales-list');
+            if (!container) return;
+
+            container.innerHTML = slice.map(s => `
+                <div class="${s.rowClass} grid grid-cols-12 items-center rounded-xl px-2.5 py-2 text-[11.5px] transition hover:brightness-97">
+                    <div class="col-span-3 font-bold text-stone-900 truncate">${s.id}</div>
+                    <div class="col-span-3 font-medium text-stone-800 truncate pr-1">${s.customer}</div>
+                    <div class="col-span-2 text-stone-600 truncate text-[11px]">${s.items}</div>
+                    <div class="col-span-2 font-bold text-stone-900 tabular-nums text-[11px]">${s.amount}</div>
+                    <div class="col-span-1 text-center">
+                        <span class="inline-block rounded-full bg-emerald-100/90 text-emerald-800 px-2 py-0.5 text-[10px] font-semibold">${s.status}</span>
+                    </div>
+                    <div class="col-span-1 text-right text-[10.5px] text-stone-400">${s.time}</div>
+                </div>
+            `).join('');
+
+            const info = document.getElementById('sales-page-info');
+            if (info) info.textContent = `${filtered.length ? start + 1 : 0}–${Math.min(start + perPage, filtered.length)} dari ${filtered.length}`;
+        }
+
+        // Render Deliveries Table
+        function renderDeliveries() {
+            const query = (document.getElementById('global-search') ? document.getElementById('global-search').value : '').toLowerCase();
+            const filtered = recentDeliveries.filter(d =>
+                d.tracking.toLowerCase().includes(query) ||
+                d.customer.toLowerCase().includes(query) ||
+                d.dest.toLowerCase().includes(query)
+            );
+
+            const perPage = 4;
+            const start = (delivPage - 1) * perPage;
+            const slice = filtered.slice(start, start + perPage);
+
+            const container = document.getElementById('recent-deliveries-list');
+            if (!container) return;
+
+            container.innerHTML = slice.map(d => `
+                <div class="${d.rowClass} grid grid-cols-12 items-center rounded-xl px-2.5 py-2 text-[11.5px] transition hover:brightness-97">
+                    <div class="col-span-2 font-semibold text-stone-800 truncate font-mono text-[11px]">${d.tracking}</div>
+                    <div class="col-span-3 font-medium text-stone-800 truncate pr-1">${d.customer}</div>
+                    <div class="col-span-3 text-stone-600 truncate pr-1 text-[11px]">${d.dest}</div>
+                    <div class="col-span-3">
+                        <span class="inline-block rounded-full ${d.badgeClass} px-2 py-0.5 text-[10px] font-semibold whitespace-nowrap">${d.status}</span>
+                    </div>
+                    <div class="col-span-1 text-right text-[10.5px] font-medium text-stone-400">${d.eta}</div>
+                </div>
+            `).join('');
+
+            const info = document.getElementById('deliv-page-info');
+            if (info) info.textContent = `${filtered.length ? start + 1 : 0}–${Math.min(start + perPage, filtered.length)} dari ${filtered.length}`;
+        }
+
+        function switchSalesPage(page) {
+            salesPage = page;
+            const b1 = document.getElementById('sales-pg-1');
+            const b2 = document.getElementById('sales-pg-2');
+            if (b1 && b2) {
+                b1.className = page === 1 ? 'flex h-6 w-6 items-center justify-center rounded-lg bg-[#FDE488] font-bold text-stone-800' : 'flex h-6 w-6 items-center justify-center rounded-lg border border-stone-200/80 bg-white/70 font-medium text-stone-600 hover:bg-white';
+                b2.className = page === 2 ? 'flex h-6 w-6 items-center justify-center rounded-lg bg-[#FDE488] font-bold text-stone-800' : 'flex h-6 w-6 items-center justify-center rounded-lg border border-stone-200/80 bg-white/70 font-medium text-stone-600 hover:bg-white';
+            }
+            renderSales();
+        }
+
+        function switchDelivPage(page) {
+            delivPage = page;
+            const b1 = document.getElementById('deliv-pg-1');
+            const b2 = document.getElementById('deliv-pg-2');
+            if (b1 && b2) {
+                b1.className = page === 1 ? 'flex h-6 w-6 items-center justify-center rounded-lg bg-[#FDE488] font-bold text-stone-800' : 'flex h-6 w-6 items-center justify-center rounded-lg border border-stone-200/80 bg-white/70 font-medium text-stone-600 hover:bg-white';
+                b2.className = page === 2 ? 'flex h-6 w-6 items-center justify-center rounded-lg bg-[#FDE488] font-bold text-stone-800' : 'flex h-6 w-6 items-center justify-center rounded-lg border border-stone-200/80 bg-white/70 font-medium text-stone-600 hover:bg-white';
+            }
+            renderDeliveries();
+        }
+
+        function filterTables() {
+            salesPage = 1;
+            delivPage = 1;
+            renderSales();
+            renderDeliveries();
+        }
+
+        function selectRegion(label) {
+            const el = document.getElementById('selected-region-footer');
+            if (el) el.textContent = label;
+        }
+
+        // View Switcher Router
+        function switchView(viewName) {
+            const views = ['executive', 'orders', 'finance', 'genealogy', 'calculator', 'mobile'];
+            views.forEach(v => {
+                const el = document.getElementById(`view-${v}`);
+                if (el) el.classList.add('hidden');
+
+                const tab = document.getElementById(`tab-${v}`);
+                if (tab) {
+                    tab.className = 'view-tab-btn flex items-center gap-1.5 rounded-xl bg-[#FBF9F4] text-stone-600 px-3.5 py-1.5 border border-[#E4DEC9] hover:bg-white shadow-xs';
+                }
+
+                const nav = document.getElementById(`nav-btn-${v}`);
+                if (nav) {
+                    nav.className = 'nav-item flex w-full items-center justify-between rounded-xl px-3 py-2 text-[13px] font-medium text-stone-600 hover:bg-white/40 hover:text-stone-900 transition';
+                    const bar = nav.querySelector('span > span');
+                    if (bar) bar.className = 'h-2 w-1 rounded-full bg-transparent';
+                }
+            });
+
+            const activeEl = document.getElementById(`view-${viewName}`);
+            if (activeEl) activeEl.classList.remove('hidden');
+
+            const activeTab = document.getElementById(`tab-${viewName}`);
+            if (activeTab) {
+                activeTab.className = 'view-tab-btn flex items-center gap-1.5 rounded-xl bg-amber-300/80 text-stone-900 px-3.5 py-1.5 border border-amber-400/80 shadow-xs font-bold';
+            }
+
+            const activeNav = document.getElementById(`nav-btn-${viewName}`);
+            if (activeNav) {
+                activeNav.className = 'nav-item flex w-full items-center justify-between rounded-xl bg-gradient-to-r from-[#FDE996] to-[#FAF0C8] px-3 py-2 text-[13px] font-bold text-stone-900 shadow-xs border border-amber-300/50';
+                const bar = activeNav.querySelector('span > span');
+                if (bar) bar.className = 'h-2 w-1 rounded-full bg-amber-600';
+            }
+
+            if (window.innerWidth < 1024) {
+                const sidebar = document.getElementById('sidebar');
+                if (sidebar && !sidebar.classList.contains('-translate-x-[115%]')) toggleMobileSidebar();
+            }
+
+            lucide.createIcons();
+            if (viewName === 'orders') {
+                renderSales();
+                renderDeliveries();
+            }
+            if (viewName === 'calculator') {
+                renderCalcModel('A');
+            }
+        }
+
+        function toggleMobileSidebar() {
+            const sidebar = document.getElementById('sidebar');
+            const backdrop = document.getElementById('sidebar-backdrop');
+            sidebar.classList.toggle('-translate-x-[115%]');
+            backdrop.classList.toggle('hidden');
+        }
+
+        const dateRanges = ['Bulan Ini (Nov 2026)', '7 Hari Terakhir', 'Kuartal 4 (Okt-Des)', 'Tahun 1448 H'];
+        let dateIdx = 0;
+        function cycleDateRange() {
+            dateIdx = (dateIdx + 1) % dateRanges.length;
+            document.getElementById('date-range-label').textContent = dateRanges[dateIdx];
+            showToast(`Filter rentang waktu: ${dateRanges[dateIdx]}`, 'info');
+        }
+
+        // Receipt Zoom Logic
+        let zoomVal = 150;
+        let rotVal = 0;
+        function adjustZoom(delta) {
+            zoomVal = Math.max(100, Math.min(400, zoomVal + delta));
+            document.getElementById('zoom-level').textContent = `${zoomVal}%`;
+            updateReceiptTransform();
+        }
+        function rotateReceipt() {
+            rotVal = (rotVal + 90) % 360;
+            document.getElementById('rot-level').textContent = `${rotVal}°`;
+            updateReceiptTransform();
+        }
+        function resetReceipt() {
+            zoomVal = 150;
+            rotVal = 0;
+            document.getElementById('zoom-level').textContent = '150%';
+            document.getElementById('rot-level').textContent = '0°';
+            updateReceiptTransform();
+        }
+        function updateReceiptTransform() {
+            const el = document.getElementById('receipt-preview');
+            if (el) el.style.transform = `scale(${zoomVal / 100}) rotate(${rotVal}deg)`;
+        }
+        function approveReceipt() {
+            showToast('Struk Berhasil Diverifikasi! Auto-Split Rp 1 Jt berhasil dieksekusi ke 5 Pos.', 'success');
+            setTimeout(() => switchView('executive'), 1200);
+        }
+
+        // Genealogy Role Toggle
+        function toggleTreeRole(role) {
+            const adminView = document.getElementById('tree-admin-view');
+            const mitraView = document.getElementById('tree-mitra-view');
+            const btnAdmin = document.getElementById('role-superadmin-btn');
+            const btnMitra = document.getElementById('role-mitra-btn');
+
+            if (role === 'admin') {
+                adminView.classList.remove('hidden');
+                mitraView.classList.add('hidden');
+                btnAdmin.className = 'rounded-lg bg-white px-3 py-1.5 text-stone-900 shadow-xs';
+                btnMitra.className = 'rounded-lg px-3 py-1.5 text-stone-600 hover:text-stone-900';
+                showToast('Mode Super Admin: Seluruh struktur pohon terlihat', 'info');
+            } else {
+                adminView.classList.add('hidden');
+                mitraView.classList.remove('hidden');
+                btnMitra.className = 'rounded-lg bg-white px-3 py-1.5 text-stone-900 shadow-xs';
+                btnAdmin.className = 'rounded-lg px-3 py-1.5 text-stone-600 hover:text-stone-900';
+                showToast('Mode Mitra: Kebijakan Blind Tree melindungi privasi ukhuwah', 'success');
+            }
+        }
+
+        // Calculator Logic
+        const calcModelData = {
+            'A': [
+                { pos: '1. Tabungan Umroh Jamaah', target: 'Rekening Tabungan Jamaah', amount: 'Rp 100.000', pct: '10.0%' },
+                { pos: '2. Merchandise Starter Kit (Model A)', target: 'Gudang Logistik & Vendor Koper', amount: 'Rp 350.000', pct: '35.0%' },
+                { pos: '3. Reward Pool Cadangan', target: 'Kas Reward Anidar Travel', amount: 'Rp 50.000', pct: '5.0%' },
+                { pos: '4. Ujroh G1 (Sponsor Langsung)', target: 'Dompet Ustadz Mansur (PB)', amount: 'Rp 250.000', pct: '25.0%' },
+                { pos: '5. Ujroh G2 (Generasi 2)', target: 'Dompet Hj. Nurul (KD)', amount: 'Rp 100.000', pct: '10.0%' },
+                { pos: '6. Ujroh G3 (Generasi 3)', target: 'Dompet Manager Area (M)', amount: 'Rp 50.000', pct: '5.0%' },
+                { pos: '7. Ujroh G4 (Generasi 4)', target: 'Dompet Manager Exec (ME)', amount: 'Rp 50.000', pct: '5.0%' },
+                { pos: '8. Ujroh G5 (Generasi 5)', target: 'Dompet General Manager (GM)', amount: 'Rp 50.000', pct: '5.0%' }
+            ],
+            'B': [
+                { pos: '1. Tabungan Umroh Jamaah', target: 'Rekening Tabungan Jamaah', amount: 'Rp 100.000', pct: '10.0%' },
+                { pos: '2. Merchandise Starter Kit (Model B)', target: 'Gudang Logistik (Subsidi Terpakai)', amount: 'Rp 200.000', pct: '20.0%' },
+                { pos: '3. Reward Pool Cadangan', target: 'Kas Reward Anidar Travel', amount: 'Rp 50.000', pct: '5.0%' },
+                { pos: '4. Ujroh G1 (Sponsor Langsung)', target: 'Dompet Ustadz Mansur (PB)', amount: 'Rp 250.000', pct: '25.0%' },
+                { pos: '5. Ujroh G2 (Generasi 2)', target: 'Dompet Hj. Nurul (KD)', amount: 'Rp 100.000', pct: '10.0%' },
+                { pos: '6. Ujroh G3 (Generasi 3 Executive)', target: 'Dompet Manager Area (M Upgraded)', amount: 'Rp 100.000', pct: '10.0%' },
+                { pos: '7. Ujroh G4 (Generasi 4 Executive)', target: 'Dompet Manager Exec (ME Upgraded)', amount: 'Rp 100.000', pct: '10.0%' },
+                { pos: '8. Ujroh G5 (Generasi 5 Executive)', target: 'Dompet General Manager (GM Upgraded)', amount: 'Rp 100.000', pct: '10.0%' }
+            ]
+        };
+
+        function switchCalcModel(model) {
+            const btnA = document.getElementById('calc-model-a');
+            const btnB = document.getElementById('calc-model-b');
+            if (model === 'A') {
+                btnA.className = 'rounded-xl bg-amber-400 px-3.5 py-1.5 text-xs font-bold text-stone-900 shadow-xs';
+                btnB.className = 'rounded-xl border border-stone-300 bg-white px-3.5 py-1.5 text-xs font-semibold text-stone-700 hover:bg-stone-50';
+            } else {
+                btnB.className = 'rounded-xl bg-amber-400 px-3.5 py-1.5 text-xs font-bold text-stone-900 shadow-xs';
+                btnA.className = 'rounded-xl border border-stone-300 bg-white px-3.5 py-1.5 text-xs font-semibold text-stone-700 hover:bg-stone-50';
+            }
+            renderCalcModel(model);
+        }
+
+        function renderCalcModel(model) {
+            const data = calcModelData[model];
+            const tbody = document.getElementById('calc-table-body');
+            const title = document.getElementById('calc-title');
+            if (!tbody || !title) return;
+
+            title.textContent = `Rincian Alokasi Dana: Model ${model} (${model === 'A' ? 'Standar Upline' : 'Executive Upgrade Upline'})`;
+            tbody.innerHTML = data.map(d => `
+                <tr class="hover:bg-stone-50/60">
+                    <td class="py-2.5 font-bold text-stone-800">${d.pos}</td>
+                    <td class="py-2.5 text-stone-600">${d.target}</td>
+                    <td class="py-2.5 text-right font-bold tabular-nums text-stone-900">${d.amount}</td>
+                    <td class="py-2.5 text-right font-semibold text-stone-700">${d.pct}</td>
+                </tr>
+            `).join('');
+        }
+
+        // Modal Helpers
+        function openAddJamaahModal() {
+            const m = document.getElementById('add-jamaah-modal');
+            m.classList.remove('hidden');
+            m.classList.add('flex');
+        }
+        function closeAddJamaahModal() {
+            const m = document.getElementById('add-jamaah-modal');
+            m.classList.add('hidden');
+            m.classList.remove('flex');
+        }
+        function handleAddJamaah(e) {
+            e.preventDefault();
+            const name = document.getElementById('new-jamaah-name').value;
+            const pkg = document.getElementById('new-package').value;
+            const sponsor = document.getElementById('new-sponsor').value;
+            const newId = `#ANI-DP${Math.floor(9822 + Math.random() * 80)}`;
+
+            recentSales.unshift({
+                id: newId,
+                customer: name,
+                sponsor: sponsor,
+                items: pkg,
+                amount: 'Rp 1.000.000',
+                status: 'PAID (Auto-Split)',
+                time: 'Baru saja',
+                rowClass: 'pastel-mint'
+            });
+
+            closeAddJamaahModal();
+            e.target.reset();
+            renderSales();
+            showToast(`Pendaftaran ${name} berhasil! Auto-split Rp 1 Jt dialokasikan.`, 'success');
+        }
+
+        function openPayoutModal() {
+            const m = document.getElementById('payout-modal');
+            m.classList.remove('hidden');
+            m.classList.add('flex');
+        }
+        function closePayoutModal() {
+            const m = document.getElementById('payout-modal');
+            m.classList.add('hidden');
+            m.classList.remove('flex');
+        }
+        function executePayout() {
+            closePayoutModal();
+            showToast('Transfer BI-FAST Berhasil! Rp 4.000.000 telah masuk ke BSI Ustadz Mansur.', 'success');
+        }
+
+        function showToast(message, type = 'info') {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+            toast.className = 'pointer-events-auto flex items-center gap-2 rounded-2xl border border-[#DFD7C5] bg-[#FBF9F4] px-4 py-2.5 text-xs font-semibold text-stone-800 shadow-lg transition-all duration-300 translate-y-2 opacity-0';
+            toast.innerHTML = `
+                <span class="h-2 w-2 rounded-full ${type === 'success' ? 'bg-emerald-500' : 'bg-amber-400'}"></span>
+                <span>${message}</span>
+            `;
+            container.appendChild(toast);
+            requestAnimationFrame(() => toast.classList.remove('translate-y-2', 'opacity-0'));
+            setTimeout(() => {
+                toast.classList.add('opacity-0', 'translate-y-2');
+                setTimeout(() => toast.remove(), 300);
+            }, 2800);
+        }
+
+        
+        // Quick Action Modal Controls
+        function openPromoModal() {
+            const m = document.getElementById('promo-modal');
+            if (m) m.classList.remove('hidden'), m.classList.add('flex');
+        }
+        function closePromoModal() {
+            const m = document.getElementById('promo-modal');
+            if (m) m.classList.add('hidden'), m.classList.remove('flex');
+        }
+        function handleCreatePromo(e) {
+            e.preventDefault();
+            closePromoModal();
+            const code = document.getElementById('promo-code').value;
+            showToast(`Voucher promo ${code} berhasil diaktifkan!`, 'success');
+        }
+
+        function openLogisticsModal() {
+            const m = document.getElementById('logistics-modal');
+            if (m) m.classList.remove('hidden'), m.classList.add('flex');
+        }
+        function closeLogisticsModal() {
+            const m = document.getElementById('logistics-modal');
+            if (m) m.classList.add('hidden'), m.classList.remove('flex');
+        }
+        function handleSendResi(e) {
+            e.preventDefault();
+            closeLogisticsModal();
+            const resi = document.getElementById('resi-number').value;
+            showToast(`Resi ${resi} berhasil disimpan dan dikirim via WA ke Jamaah!`, 'success');
+        }
+
+        function openBroadcastModal() {
+            const m = document.getElementById('broadcast-modal');
+            if (m) m.classList.remove('hidden'), m.classList.add('flex');
+        }
+        function closeBroadcastModal() {
+            const m = document.getElementById('broadcast-modal');
+            if (m) m.classList.add('hidden'), m.classList.remove('flex');
+        }
+        function sendBroadcastWA() {
+            closeBroadcastModal();
+            showToast('Broadcast WA Syiar terkirim sukses ke 148 Calon Jamaah!', 'success');
+        }
+
+        function openAIModal() {
+            const m = document.getElementById('ai-modal');
+            if (m) m.classList.remove('hidden'), m.classList.add('flex');
+        }
+        function closeAIModal() {
+            const m = document.getElementById('ai-modal');
+            if (m) m.classList.add('hidden'), m.classList.remove('flex');
+        }
+        function askAIManasik() {
+            const input = document.getElementById('ai-query-input');
+            if (!input || !input.value.trim()) return;
+            const q = input.value;
+            input.value = '';
+            showToast(`AI Manasik: Menjawab '${q}'...`, 'success');
+        }
+
+        // Charts Initialization
+        function initCharts() {
+            // 1. Revenue Dual Spline Chart (Executive Hero)
+            const splineCtx = document.getElementById('revenueSplineChart');
+            if (splineCtx) {
+                new Chart(splineCtx.getContext('2d'), {
+                    type: 'line',
+                    data: {
+                        labels: ['1 Nov', '6 Nov', '11 Nov', '16 Nov', '21 Nov', '26 Nov'],
+                        datasets: [
+                            {
+                                label: 'Realisasi DP Masuk (Jt)',
+                                data: [18, 35, 52, 88, 115, 148],
+                                borderColor: '#EAB938',
+                                backgroundColor: 'rgba(234, 185, 56, 0.15)',
+                                fill: true,
+                                tension: 0.45,
+                                borderWidth: 3,
+                                pointBackgroundColor: '#EAB938',
+                                pointRadius: 3
+                            },
+                            {
+                                label: 'Target Omset (Jt)',
+                                data: [20, 40, 60, 80, 100, 120],
+                                borderColor: '#C2B8A3',
+                                borderDash: [4, 4],
+                                fill: false,
+                                tension: 0.45,
+                                borderWidth: 2,
+                                pointRadius: 0
+                            }
+                        ]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        plugins: { legend: { display: false } },
+                        scales: {
+                            x: { grid: { display: false }, ticks: { font: { size: 10 } } },
+                            y: {
+                                grid: { color: 'rgba(214, 206, 188, 0.4)' },
+                                ticks: { font: { size: 10 }, callback: v => `Rp ${v}Jt` }
+                            }
+                        }
+                    }
+                });
+            }
+
+            // 2. Pos Donut Chart (Distribusi 5 Pos)
+            const posCtx = document.getElementById('posDonut');
+            if (posCtx) {
+                new Chart(posCtx.getContext('2d'), {
+                    type: 'doughnut',
+                    data: {
+                        labels: ['Ujroh Mitra', 'Starter Kit/Koper', 'Tabungan Umroh', 'Reward Cadangan'],
+                        datasets: [{
+                            data: [50, 35, 10, 5],
+                            backgroundColor: ['#28B463', '#F4C44E', '#2E86DE', '#9B59B6'],
+                            borderWidth: 0,
+                            borderRadius: 3,
+                            hoverOffset: 3
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        cutout: '72%',
+                        plugins: { legend: { display: false } }
+                    }
+                });
+            }
+
+            
+            // 4. Inventory Donut Chart (84% In Stock Starter Kit)
+            const invCtx = document.getElementById('inventoryDonut');
+            if (invCtx) {
+                new Chart(invCtx.getContext('2d'), {
+                    type: 'doughnut',
+                    data: {
+                        labels: ['In Stock', 'Reserved / Low'],
+                        datasets: [{
+                            data: [84, 16],
+                            backgroundColor: ['#0F766E', '#E4DEC9'],
+                            borderWidth: 0,
+                            borderRadius: 2
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        cutout: '76%',
+                        plugins: { legend: { display: false }, tooltip: { enabled: false } }
+                    }
+                });
+            }
+
+            // 3. Payment Donut Chart (Metode Pembayaran DP)
+            const payCtx = document.getElementById('paymentDonut');
+            if (payCtx) {
+                new Chart(payCtx.getContext('2d'), {
+                    type: 'doughnut',
+                    data: {
+                        labels: ['BSI VA Auto', 'Mandiri/BCA', 'QRIS Syariah', 'Struk ATM', 'Lainnya'],
+                        datasets: [{
+                            data: [52, 22, 14, 8, 4],
+                            backgroundColor: ['#2E86DE', '#54A0FF', '#28B463', '#E67E45', '#A5A198'],
+                            borderWidth: 0,
+                            borderRadius: 3,
+                            hoverOffset: 3
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        cutout: '72%',
+                        plugins: { legend: { display: false } }
+                    }
+                });
+            }
+        }
+
+        // Keyboard Shortcut ⌘/Ctrl + K
+        document.addEventListener('keydown', (e) => {
+            if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+                e.preventDefault();
+                const s = document.getElementById('global-search');
+                if (s) s.focus();
+            }
+        });
+
+        window.addEventListener('DOMContentLoaded', () => {
+            switchView('orders');
+            initCharts();
+            renderSales();
+            renderDeliveries();
+            renderCalcModel('A');
+        });
+    </script>
+</body>
+
+</html>

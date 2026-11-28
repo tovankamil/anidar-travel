@@ -1,0 +1,22 @@
+# Dependencies & Build Artifacts
+node_modules/
+dist/
+.vite/
+coverage/
+
+# Go Binaries & Executables
+anidar-backend/bin/
+*.exe
+*.dll
+*.so
+*.dylib
+
+# Environment & Secrets
+.env
+.env.local
+.env.*.local
+
+# Logs & OS Files
+*.log
+.DS_Store
+Thumbs.db

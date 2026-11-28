@@ -1,0 +1,136 @@
+package http
+
+import (
+	"errors"
+	"net/http"
+	"strings"
+
+	"anidar-backend/internal/domain"
+	"anidar-backend/internal/middleware"
+	"anidar-backend/internal/repository/postgres"
+	"anidar-backend/internal/service"
+	"anidar-backend/pkg/utils"
+
+	"github.com/gin-gonic/gin"
+	"github.com/google/uuid"
+)
+
+type AuthHandler struct {
+	authService service.AuthService
+}
+
+// NewAuthHandler instantiates a new AuthHandler
+func NewAuthHandler(authService service.AuthService) *AuthHandler {
+	return &AuthHandler{authService: authService}
+}
+
+// Register handles agent self-registration
+// POST /api/v1/auth/register
+func (h *AuthHandler) Register(c *gin.Context) {
+	var req domain.RegisterRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		utils.JSONError(c, http.StatusBadRequest, "Format formulir pendaftaran tidak valid", err.Error())
+		return
+	}
+
+	deviceFP := strings.TrimSpace(c.GetHeader("X-Device-Fingerprint"))
+	ipAddr := c.ClientIP()
+	ctx := domain.WithDeviceMetadata(c.Request.Context(), deviceFP, ipAddr)
+
+	res, err := h.authService.Register(ctx, &req)
+	if err != nil {
+		if errors.Is(err, service.ErrDeviceFraudBlocked) {
+			utils.JSONError(c, http.StatusForbidden, err.Error(), nil)
+			return
+		}
+		if errors.Is(err, postgres.ErrDuplicateNIK) ||
+			errors.Is(err, postgres.ErrDuplicateEmail) ||
+			errors.Is(err, postgres.ErrDuplicatePhone) ||
+			errors.Is(err, postgres.ErrDuplicateReferral) ||
+			errors.Is(err, postgres.ErrUplineNotFound) ||
+			errors.Is(err, postgres.ErrInactiveUpline) {
+			utils.JSONError(c, http.StatusConflict, err.Error(), nil)
+			return
+		}
+		utils.JSONError(c, http.StatusInternalServerError, "Gagal memproses pendaftaran", err.Error())
+		return
+	}
+
+	utils.JSONSuccess(c, http.StatusCreated, "Pendaftaran mitra berhasil. Selamat bergabung di Ekosistem Anidar Travel!", res)
+}
+
+// Login handles authentication for all roles
+// POST /api/v1/auth/login
+func (h *AuthHandler) Login(c *gin.Context) {
+	var req domain.LoginRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		utils.JSONError(c, http.StatusBadRequest, "Format kredensial tidak valid", err.Error())
+		return
+	}
+
+	res, err := h.authService.Login(c.Request.Context(), &req)
+	if err != nil {
+		if errors.Is(err, service.ErrInvalidCredentials) {
+			utils.JSONError(c, http.StatusUnauthorized, err.Error(), nil)
+			return
+		}
+		if errors.Is(err, service.ErrAccountInactive) {
+			utils.JSONForbidden(c, err.Error())
+			return
+		}
+		utils.JSONError(c, http.StatusInternalServerError, "Gagal melakukan proses masuk", err.Error())
+		return
+	}
+
+	utils.JSONSuccess(c, http.StatusOK, "Berhasil masuk ke dalam sistem Anidar Travel", res)
+}
+
+// Refresh handles renewing access tokens using a refresh token
+// POST /api/v1/auth/refresh
+func (h *AuthHandler) RefreshToken(c *gin.Context) {
+	var req domain.RefreshTokenRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		utils.JSONError(c, http.StatusBadRequest, "Format refresh token tidak valid", err.Error())
+		return
+	}
+
+	res, err := h.authService.RefreshToken(c.Request.Context(), &req)
+	if err != nil {
+		if errors.Is(err, service.ErrInvalidRefreshToken) || errors.Is(err, utils.ErrExpiredToken) || errors.Is(err, utils.ErrInvalidToken) {
+			utils.JSONUnauthorized(c, err.Error())
+			return
+		}
+		if errors.Is(err, service.ErrAccountInactive) {
+			utils.JSONForbidden(c, err.Error())
+			return
+		}
+		utils.JSONError(c, http.StatusInternalServerError, "Gagal memperbarui token otentikasi", err.Error())
+		return
+	}
+
+	utils.JSONSuccess(c, http.StatusOK, "Token otentikasi berhasil diperbarui", res)
+}
+
+// GetMe retrieves the authenticated user's detailed profile
+// GET /api/v1/auth/me (Protected)
+func (h *AuthHandler) GetMe(c *gin.Context) {
+	userIDVal, exists := c.Get(middleware.CtxUserID)
+	if !exists {
+		utils.JSONUnauthorized(c, "Sesi tidak teridentifikasi")
+		return
+	}
+
+	userID, ok := userIDVal.(uuid.UUID)
+	if !ok {
+		utils.JSONUnauthorized(c, "Format identitas sesi tidak valid")
+		return
+	}
+
+	profile, err := h.authService.GetProfile(c.Request.Context(), userID)
+	if err != nil {
+		utils.JSONError(c, http.StatusNotFound, "Data profil pengguna tidak ditemukan", err.Error())
+		return
+	}
+
+	utils.JSONSuccess(c, http.StatusOK, "Berhasil memuat profil pengguna", profile)
+}

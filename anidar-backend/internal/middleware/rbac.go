@@ -1,0 +1,49 @@
+package middleware
+
+import (
+	"fmt"
+	"strings"
+
+	"anidar-backend/pkg/utils"
+
+	"github.com/gin-gonic/gin"
+)
+
+// RequireRoles restricts access to users possessing at least one of the specified roles
+func RequireRoles(allowedRoles ...string) gin.HandlerFunc {
+	return func(c *gin.Context) {
+		roleVal, exists := c.Get(CtxRole)
+		if !exists {
+			utils.JSONForbidden(c, "Akses ditolak: identitas peran tidak ditemukan pada sesi")
+			return
+		}
+
+		userRole, ok := roleVal.(string)
+		if !ok {
+			utils.JSONForbidden(c, "Akses ditolak: tipe data peran tidak valid")
+			return
+		}
+
+		// Super admin always has bypass privilege
+		if userRole == "super_admin" {
+			c.Next()
+			return
+		}
+
+		roleAllowed := false
+		for _, allowed := range allowedRoles {
+			if strings.EqualFold(userRole, allowed) {
+				roleAllowed = true
+				break
+			}
+		}
+
+		if !roleAllowed {
+			msg := fmt.Sprintf("Akses ditolak: peran '%s' tidak memiliki wewenang untuk endpoint ini", userRole)
+			utils.JSONForbidden(c, msg)
+			return
+		}
+
+		c.Next()
+	}
+}

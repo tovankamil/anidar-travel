@@ -1,0 +1,128 @@
+@import "tailwindcss";
+
+@theme {
+  --color-veylix-canvas: #EFECE3;
+  --color-veylix-sidebar: #EAE4D6;
+  --color-veylix-card: #FBF9F4;
+  --color-veylix-border: #E4DEC9;
+  --color-veylix-amber: #FDE896;
+  --color-veylix-amber-deep: #D9A404;
+  --color-veylix-ink: #2A261E;
+  --color-veylix-muted: #6F685A;
+  --color-veylix-mint: #DFF5EA;
+  --color-veylix-mint-ink: #0F6B46;
+  --color-veylix-ice: #E3F0FB;
+  --color-veylix-ice-ink: #1B5E91;
+  --color-veylix-lavender: #EEE7FB;
+  --color-veylix-lavender-ink: #5A3A99;
+  --color-veylix-peach: #FCE8DF;
+  --color-veylix-peach-ink: #9E4221;
+  --color-veylix-amber-badge: #FDF2C5;
+  --color-veylix-amber-badge-ink: #8A6100;
+  --font-sans: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, monospace;
+}
+
+@layer base {
+  body {
+    font-family: var(--font-sans);
+    background-color: #EFECE3;
+    color: #2A261E;
+  }
+
+  button:not(:disabled),
+  [role="button"]:not([aria-disabled="true"]),
+  a[href],
+  select:not(:disabled),
+  input[type="checkbox"]:not(:disabled),
+  input[type="radio"]:not(:disabled) {
+    cursor: pointer;
+  }
+
+  button:disabled,
+  [role="button"][aria-disabled="true"] {
+    cursor: not-allowed;
+  }
+}
+
+.veylix-card {
+  background-color: #FBF9F4;
+  border: 1px solid #E4DEC9;
+  border-radius: 24px;
+  box-shadow: 0 8px 24px -12px rgba(42, 38, 30, 0.08);
+  transition: transform 0.22s ease, box-shadow 0.22s ease, border-color 0.22s ease;
+}
+
+.veylix-card:hover {
+  box-shadow: 0 14px 30px -14px rgba(42, 38, 30, 0.12);
+}
+
+@keyframes kabah-shimmer {
+  0% {
+    transform: translateX(-120%) skewX(-18deg);
+  }
+  100% {
+    transform: translateX(220%) skewX(-18deg);
+  }
+}
+
+.kabah-shimmer {
+  position: relative;
+  overflow: hidden;
+}
+
+.kabah-shimmer::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  width: 45%;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(255, 255, 255, 0.55) 50%,
+    transparent 100%
+  );
+  animation: kabah-shimmer 3.2s ease-in-out infinite;
+  pointer-events: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .veylix-card {
+    transition: none;
+  }
+  .kabah-shimmer::after {
+    animation: none;
+    display: none;
+  }
+}
+
+.veylix-pill {
+  border-radius: 9999px;
+}
+
+.veylix-input {
+  background-color: #FFFFFF;
+  border: 1px solid #E4DEC9;
+  border-radius: 14px;
+  color: #2A261E;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.veylix-input:focus {
+  outline: none;
+  border-color: #D9A404;
+  box-shadow: 0 0 0 3px rgba(253, 232, 150, 0.45);
+}
+
+/* Custom subtle scrollbar */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: #D5CEB8;
+  border-radius: 9999px;
+}
