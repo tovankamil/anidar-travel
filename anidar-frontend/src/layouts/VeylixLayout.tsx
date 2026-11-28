@@ -33,94 +33,130 @@ import type { UserRole } from '../types/api';
 interface NavItem {
   to: string;
   label: string;
+  labelEn: string;
   shortLabel: string;
+  shortLabelEn: string;
   icon: React.FC<{ className?: string }>;
   roles?: UserRole[];
   hidden?: boolean;
 }
 
+const ROLE_LABELS_EN: Record<string, string> = {
+  super_admin: 'Super Admin',
+  finance: 'Syariah Finance',
+  logistics: 'Logistics & Luggage',
+  agent: 'Syariah Partner',
+  jamaah: 'Umrah Pilgrim',
+};
+
 const NAV_ITEMS: NavItem[] = [
   {
     to: '/dashboard',
     label: 'Ringkasan',
+    labelEn: 'Overview',
     shortLabel: 'Beranda',
+    shortLabelEn: 'Home',
     icon: LayoutDashboard,
   },
   {
     to: '/packages',
     label: 'Paket Umroh',
+    labelEn: 'Umrah Packages',
     shortLabel: 'Paket',
+    shortLabelEn: 'Packages',
     icon: Plane,
   },
   {
     to: '/payment',
     label: 'Pembayaran DP',
+    labelEn: 'DP Payment',
     shortLabel: 'Bayar DP',
+    shortLabelEn: 'Pay DP',
     icon: CreditCard,
   },
   {
     to: '/disbursement',
     label: 'Pencairan & Tabungan',
+    labelEn: 'Disbursement & Savings',
     shortLabel: 'Dompet',
+    shortLabelEn: 'Wallet',
     icon: Wallet,
   },
   {
     to: '/voice-doa',
     label: "Voice Doa Ka'bah",
+    labelEn: "Ka'bah Voice Dua",
     shortLabel: 'Voice Doa',
+    shortLabelEn: 'Voice Dua',
     icon: Volume2,
   },
   {
     to: '/passport-ocr',
     label: 'AI OCR Paspor',
+    labelEn: 'AI Passport OCR',
     shortLabel: 'Paspor',
+    shortLabelEn: 'Passport',
     icon: ScanLine,
     hidden: true,
   },
   {
     to: '/shop',
     label: 'Toko Ibadah',
+    labelEn: 'Worship Shop',
     shortLabel: 'Toko',
+    shortLabelEn: 'Shop',
     icon: ShoppingBag,
   },
   {
     to: '/profile',
     label: 'Profil & Keamanan',
+    labelEn: 'Profile & Security',
     shortLabel: 'Profil',
+    shortLabelEn: 'Profile',
     icon: UserCog,
   },
   {
     to: '/admin/finance',
     label: 'Approval Finance',
+    labelEn: 'Finance Approval',
     shortLabel: 'Finance',
+    shortLabelEn: 'Finance',
     icon: CheckSquare,
     roles: ['super_admin', 'finance'],
   },
   {
     to: '/admin/logistics',
     label: 'Logistik Pengiriman',
+    labelEn: 'Shipping Logistics',
     shortLabel: 'Logistik',
+    shortLabelEn: 'Logistics',
     icon: Truck,
     roles: ['logistics', 'super_admin'],
   },
   {
     to: '/admin/genealogy',
     label: 'Genealogi & Ka\'bah',
+    labelEn: 'Genealogy & Ka\'bah',
     shortLabel: 'Jaringan',
+    shortLabelEn: 'Network',
     icon: GitFork,
     roles: ['super_admin'],
   },
   {
     to: '/admin/fraud',
     label: 'Fraud Control',
+    labelEn: 'Fraud Control',
     shortLabel: 'Fraud',
+    shortLabelEn: 'Fraud',
     icon: ShieldAlert,
     roles: ['super_admin'],
   },
   {
     to: '/admin/notifications',
     label: 'Log Notifikasi',
+    labelEn: 'Notification Logs',
     shortLabel: 'Log WA',
+    shortLabelEn: 'WA Logs',
     icon: Bell,
     roles: ['super_admin', 'finance'],
   },
@@ -174,6 +210,10 @@ export const VeylixLayout: React.FC = () => {
   };
 
   const isMember = role === 'agent' || role === 'jamaah';
+  const isEn = locale === 'en';
+  const roleLabel = isEn
+    ? (ROLE_LABELS_EN[role] ?? role)
+    : (ROLE_LABELS[role] ?? role);
 
   return (
     <div className="min-h-screen bg-[#EFECE3] text-[#2A261E] pb-20 lg:pb-4">
@@ -212,7 +252,7 @@ export const VeylixLayout: React.FC = () => {
                   }
                 >
                   <Icon className="h-4.5 w-4.5 shrink-0" />
-                  <span>{item.label}</span>
+                  <span>{isEn ? item.labelEn : item.label}</span>
                 </NavLink>
               );
             })}
@@ -226,7 +266,7 @@ export const VeylixLayout: React.FC = () => {
                   {user?.name ?? 'Mitra Anidar'}
                 </p>
                 <p className="truncate text-xs text-[#6F685A]">
-                  {ROLE_LABELS[role] ?? role}
+                  {roleLabel}
                 </p>
               </div>
               {agent && <RankBadge rank={agent.rank_code} />}
@@ -238,7 +278,7 @@ export const VeylixLayout: React.FC = () => {
                 className="mt-2.5 flex w-full items-center justify-center gap-2 rounded-xl border border-[#E4DEC9] bg-white/80 px-3 py-2 text-xs font-semibold text-[#5A5346] hover:bg-[#FDE896]/50 hover:text-[#2A261E] transition-colors"
               >
                 <Download className="h-3.5 w-3.5" />
-                Install App (PWA)
+                {isEn ? 'Install App (PWA)' : 'Install App (PWA)'}
               </button>
             )}
             <button
@@ -247,7 +287,7 @@ export const VeylixLayout: React.FC = () => {
               className="mt-2.5 flex w-full items-center justify-center gap-2 rounded-xl border border-[#E4DEC9] bg-[#EAE4D6]/60 px-3 py-2 text-xs font-semibold text-[#9E4221] hover:bg-[#FCE8DF] transition-colors"
             >
               <LogOut className="h-3.5 w-3.5" />
-              Keluar Sesi
+              {isEn ? 'Sign Out' : 'Keluar Sesi'}
             </button>
           </div>
         </aside>
@@ -271,7 +311,7 @@ export const VeylixLayout: React.FC = () => {
                   type="text"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder="Cari invoice, kode mitra, atau menu..."
+                  placeholder={isEn ? 'Search invoice, partner code, or menu...' : 'Cari invoice, kode mitra, atau menu...'}
                   className="w-60 xl:w-80 rounded-full border border-[#E4DEC9] bg-[#EFECE3]/60 py-1.5 pl-9 pr-4 text-xs font-medium text-[#2A261E] placeholder-[#6F685A] focus:border-[#D9A404] focus:bg-white focus:outline-none"
                 />
               </div>
@@ -383,7 +423,7 @@ export const VeylixLayout: React.FC = () => {
                     }
                   >
                     <Icon className="h-4.5 w-4.5" />
-                    <span>{item.label}</span>
+                    <span>{isEn ? item.labelEn : item.label}</span>
                   </NavLink>
                 );
               })}
@@ -396,7 +436,7 @@ export const VeylixLayout: React.FC = () => {
                 className="mt-3 flex items-center justify-center gap-2 rounded-2xl border border-[#E4DEC9] bg-white/80 px-4 py-2.5 text-xs font-semibold text-[#5A5346]"
               >
                 <Download className="h-4 w-4" />
-                Install App (PWA)
+                {isEn ? 'Install App (PWA)' : 'Install App (PWA)'}
               </button>
             )}
 
@@ -406,7 +446,7 @@ export const VeylixLayout: React.FC = () => {
               className="mt-3 flex items-center justify-center gap-2 rounded-2xl bg-[#FCE8DF] px-4 py-3 text-sm font-bold text-[#9E4221]"
             >
               <LogOut className="h-4 w-4" />
-              Keluar
+              {isEn ? 'Sign Out' : 'Keluar'}
             </button>
           </div>
         </div>
@@ -430,7 +470,7 @@ export const VeylixLayout: React.FC = () => {
                 }
               >
                 <Icon className="h-4.5 w-4.5" />
-                <span>{item.shortLabel}</span>
+                <span>{isEn ? item.shortLabelEn : item.shortLabel}</span>
               </NavLink>
             );
           })}

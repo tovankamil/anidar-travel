@@ -19,6 +19,7 @@ import {
 import { jsPDF } from 'jspdf';
 import { api, extractErrorMessage } from '../../lib/api';
 import { useAuthStore } from '../../store/authStore';
+import { useLangStore } from '../../store/langStore';
 import { KabahBadge, PastelBadge } from '../../components/VeylixBadges';
 import { calculateDisbursementFee, formatDateTime, formatIDR } from '../../lib/format';
 import type { ApiEnvelope, ConvertSavingsResponse, WithdrawalItem } from '../../types/api';
@@ -153,6 +154,7 @@ const exportWithdrawalsPDF = (
 
 export const DisbursementPage: React.FC = () => {
   const { user, agent, fetchProfile } = useAuthStore();
+  const isEn = useLangStore((s) => s.locale === 'en');
   const isAdminOrFinance = user?.role === 'super_admin' || user?.role === 'finance';
   const hasCompletedUmrah = agent?.has_completed_umrah ?? false;
   const walletBalance = agent?.wallet_balance ?? 0;
@@ -336,20 +338,22 @@ export const DisbursementPage: React.FC = () => {
                   Finance & Super Admin
                 </PastelBadge>
                 <h1 className="mt-2.5 text-2xl font-extrabold text-[#2A261E]">
-                  Monitor Pencairan Ujroh Mitra
+                  {isEn ? 'Partner Ujroh Disbursement Monitor' : 'Monitor Pencairan Ujroh Mitra'}
                 </h1>
                 <p className="mt-1 text-sm text-[#6F685A]">
-                  Pantau, verifikasi, filter waktu, dan ekspor PDF pengajuan pencairan seluruh mitra.
+                  {isEn
+                    ? 'Monitor, verify, filter by date, and export PDF of all partner disbursement requests.'
+                    : 'Pantau, verifikasi, filter waktu, dan ekspor PDF pengajuan pencairan seluruh mitra.'}
                 </p>
               </>
             ) : (
               <>
                 <KabahBadge hasCompletedUmrah={hasCompletedUmrah} />
                 <h1 className="mt-2.5 text-2xl font-extrabold text-[#2A261E]">
-                  Pencairan Ujroh 24/7 & Tabungan Umroh
+                  {isEn ? '24/7 Ujroh Disbursement & Umrah Savings' : 'Pencairan Ujroh 24/7 & Tabungan Umroh'}
                 </h1>
                 <p className="mt-1 text-sm text-[#6F685A]">
-                  Saldo Dompet Ujroh Anda:{' '}
+                  {isEn ? 'Your Ujroh Wallet Balance:' : 'Saldo Dompet Ujroh Anda:'}{' '}
                   <strong className="text-[#2A261E]">{formatIDR(walletBalance)}</strong>
                 </p>
               </>
@@ -452,7 +456,7 @@ export const DisbursementPage: React.FC = () => {
                 disabled={loading}
                 className="flex w-full items-center justify-center gap-2 rounded-2xl bg-[#2A261E] px-5 py-3 text-xs font-bold text-[#FDE896] hover:scale-[1.01] transition-transform disabled:opacity-60"
               >
-                <span>Konversi ke Tabungan Umroh</span>
+                <span>{isEn ? 'Convert to Umrah Savings' : 'Konversi ke Tabungan Umroh'}</span>
                 <ArrowRight className="h-4 w-4" />
               </button>
             </form>
@@ -559,7 +563,7 @@ export const DisbursementPage: React.FC = () => {
                 className="flex w-full items-center justify-center gap-2 rounded-2xl bg-[#2A261E] px-5 py-3 text-xs font-bold text-[#FDE896] hover:scale-[1.01] transition-transform disabled:opacity-60"
               >
                 <Wallet className="h-4 w-4" />
-                <span>Ajukan Pencairan Otomatis 24/7</span>
+                <span>{isEn ? 'Submit 24/7 Auto Disbursement' : 'Ajukan Pencairan Otomatis 24/7'}</span>
               </button>
             </div>
           </form>

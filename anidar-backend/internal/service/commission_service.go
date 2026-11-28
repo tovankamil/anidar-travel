@@ -168,7 +168,7 @@ func getBaseCommissionRate(level int) float64 {
 func (s *commissionService) ProcessPaymentAndSplit(ctx context.Context, req *domain.PaymentSimulationRequest) (*domain.CommissionBreakdownResponse, error) {
 	// 1. Begin Database Transaction and Lock Transaction Row (FOR UPDATE)
 	// This prevents race conditions, concurrency double spending, and duplicate credit attacks.
-	dbTx := s.db.Begin()
+	dbTx := s.db.WithContext(ctx).Begin()
 	if dbTx.Error != nil {
 		return nil, fmt.Errorf("failed to begin database transaction: %w", dbTx.Error)
 	}

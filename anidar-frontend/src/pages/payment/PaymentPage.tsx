@@ -21,6 +21,7 @@ import { PastelBadge } from '../../components/VeylixBadges';
 import { SuccessMotionSeal } from '../../components/VeylixMotion';
 import { motion } from 'framer-motion';
 import { useAuthStore } from '../../store/authStore';
+import { useLangStore } from '../../store/langStore';
 import type {
   ApiEnvelope,
   QRISPaymentResponse,
@@ -34,6 +35,7 @@ const VA_BANKS = ['BSI', 'BCA', 'MANDIRI', 'BRI', 'BNI'] as const;
 
 export const PaymentPage: React.FC = () => {
   const { user, agent } = useAuthStore();
+  const isEn = useLangStore((s) => s.locale === 'en');
   const [invoice, setInvoice] = useState<TransactionDPResponse | null>(null);
   const [showInvoiceModal, setShowInvoiceModal] = useState(false);
   const [method, setMethod] = useState<PaymentMethod>('va');
@@ -332,10 +334,12 @@ export const PaymentPage: React.FC = () => {
           <div>
             <PastelBadge tone="amber">Hybrid Payment Gateway</PastelBadge>
             <h1 className="mt-2 text-2xl font-extrabold text-[#2A261E]">
-              Pembayaran DP Kemitraan & Umroh
+              {isEn ? 'Partnership & Umrah DP Payment' : 'Pembayaran DP Kemitraan & Umroh'}
             </h1>
             <p className="mt-1 text-sm text-[#6F685A]">
-              Nominal DP resmi Rp 1.000.000 dengan pemecahan otomatis 5 Pos Zero-Deficit.
+              {isEn
+                ? 'Official DP amount Rp 1,000,000 with automatic 5-Post Zero-Deficit split.'
+                : 'Nominal DP resmi Rp 1.000.000 dengan pemecahan otomatis 5 Pos Zero-Deficit.'}
             </p>
           </div>
 
@@ -346,7 +350,7 @@ export const PaymentPage: React.FC = () => {
               onClick={handleResetTransaction}
               className="rounded-2xl border border-[#E4DEC9] bg-white px-5 py-2.5 text-xs font-bold text-[#2A261E] hover:bg-[#EAE4D6] disabled:opacity-60"
             >
-              Buat Transaksi Baru
+              {isEn ? 'Create New Transaction' : 'Buat Transaksi Baru'}
             </button>
           )}
         </div>
@@ -470,7 +474,9 @@ export const PaymentPage: React.FC = () => {
               onClick={handleGenerateVA}
               className="mt-4 rounded-2xl bg-[#2A261E] px-5 py-2.5 text-xs font-bold text-[#FDE896] hover:bg-[#3B362C] disabled:opacity-50"
             >
-              {loading ? 'Memproses Invoice & VA...' : `Terbitkan Invoice & VA ${selectedBank}`}
+              {loading
+                ? (isEn ? 'Processing Invoice & VA...' : 'Memproses Invoice & VA...')
+                : (isEn ? `Issue Invoice & VA ${selectedBank}` : `Terbitkan Invoice & VA ${selectedBank}`)}
             </button>
 
             {vaData && (
@@ -512,7 +518,9 @@ export const PaymentPage: React.FC = () => {
                 onClick={handleGenerateQRIS}
                 className="rounded-2xl bg-[#2A261E] px-5 py-2.5 text-xs font-bold text-[#FDE896] hover:bg-[#3B362C] disabled:opacity-50"
               >
-                {loading ? 'Memproses Invoice & QRIS...' : 'Terbitkan Invoice & QRIS Dinamis'}
+                {loading
+                  ? (isEn ? 'Processing Invoice & QRIS...' : 'Memproses Invoice & QRIS...')
+                  : (isEn ? 'Issue Invoice & Dynamic QRIS' : 'Terbitkan Invoice & QRIS Dinamis')}
               </button>
             </div>
 

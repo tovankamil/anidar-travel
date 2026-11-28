@@ -193,6 +193,7 @@ func main() {
 		}
 
 		// Protected Routes (Require valid JWT Bearer Token)
+		idempotencyMw := middleware.IdempotencyKeyMiddleware(24 * time.Hour)
 		protected := apiV1.Group("")
 		protected.Use(middleware.JWTAuth(cfg.JWT.Secret))
 		{
@@ -238,7 +239,7 @@ func main() {
 			// Transaction & Core Commission Engine Routes
 			txGroup := protected.Group("/transactions")
 			{
-				txGroup.POST("/dp", transactionHandler.CreateDP)
+				txGroup.POST("/dp", idempotencyMw, transactionHandler.CreateDP)
 				txGroup.POST("/simulate-payment", transactionHandler.SimulatePayment)
 				txGroup.GET("/:id/breakdown", transactionHandler.GetBreakdown)
 				txGroup.GET("/preview-split", transactionHandler.PreviewSplit)
@@ -247,8 +248,8 @@ func main() {
 			// Payment Gateway & Manual Confirmation Routes
 			paymentGroup := protected.Group("/payments")
 			{
-				paymentGroup.POST("/va", paymentHandler.CreateVAPayment)
-				paymentGroup.POST("/qris", paymentHandler.CreateQRISPayment)
+				paymentGroup.POST("/va", idempotencyMw, paymentHandler.CreateVAPayment)
+				paymentGroup.POST("/qris", idempotencyMw, paymentHandler.CreateQRISPayment)
 				paymentGroup.POST("/manual-confirm", paymentHandler.SubmitManualConfirm)
 			}
 
@@ -264,8 +265,8 @@ func main() {
 			// Automated 24/7 Disbursement Routes
 			disbursementGroup := protected.Group("/disbursements")
 			{
-				disbursementGroup.POST("/withdraw", middleware.RequireUmrahCompleted(), disbursementHandler.RequestWithdraw)
-				disbursementGroup.POST("/convert-to-savings", disbursementHandler.ConvertToSavings)
+				disbursementGroup.POST("/withdraw", idempotencyMw, middleware.RequireUmrahCompleted(), disbursementHandler.RequestWithdraw)
+				disbursementGroup.POST("/convert-to-savings", idempotencyMw, disbursementHandler.ConvertToSavings)
 				disbursementGroup.GET("/history", disbursementHandler.GetHistory)
 			}
 
@@ -288,7 +289,7 @@ func main() {
 			shopGroup := protected.Group("/shop")
 			{
 				shopGroup.GET("/products", shopHandler.ListProducts)
-				shopGroup.POST("/orders", shopHandler.CreateOrder)
+				shopGroup.POST("/orders", idempotencyMw, shopHandler.CreateOrder)
 				shopGroup.GET("/orders/my", shopHandler.GetMyOrders)
 			}
 
@@ -304,7 +305,7 @@ func main() {
 			packagesGroup := protected.Group("/packages")
 			{
 				packagesGroup.GET("", umrohPackageHandler.ListPackages)
-				packagesGroup.POST("/book", umrohPackageHandler.CreateBooking)
+				packagesGroup.POST("/book", idempotencyMw, umrohPackageHandler.CreateBooking)
 				packagesGroup.GET("/bookings/my", umrohPackageHandler.GetMyBookings)
 			}
 

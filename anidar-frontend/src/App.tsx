@@ -1,26 +1,64 @@
-import React, { useEffect } from 'react';
+import React, { Suspense, lazy, useEffect } from 'react';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { useAuthStore } from './store/authStore';
 import { ProtectedRoute } from './components/ProtectedRoute';
 import { VeylixLayout } from './layouts/VeylixLayout';
-import { LoginPage } from './pages/auth/LoginPage';
-import { RegisterPage } from './pages/auth/RegisterPage';
-import { OverviewPage } from './pages/dashboard/OverviewPage';
-import { PaymentPage } from './pages/payment/PaymentPage';
-import { DisbursementPage } from './pages/disbursement/DisbursementPage';
-import { FinanceApprovalPage } from './pages/admin/FinanceApprovalPage';
-import { GenealogyAdminPage } from './pages/admin/GenealogyAdminPage';
-import { NotificationLogsPage } from './pages/admin/NotificationLogsPage';
-import { FraudMonitorPage } from './pages/admin/FraudMonitorPage';
-import { VoiceDoaPage } from './pages/doa/VoiceDoaPage';
-import { PassportOcrPage } from './pages/passport/PassportOcrPage';
-import { ShopPage } from './pages/shop/ShopPage';
-import { LogisticsOrdersPage } from './pages/admin/LogisticsOrdersPage';
-import { UmrohPackagesPage } from './pages/packages/UmrohPackagesPage';
-import { ProfilePage } from './pages/profile/ProfilePage';
+
+const LoginPage = lazy(() =>
+  import('./pages/auth/LoginPage').then((m) => ({ default: m.LoginPage }))
+);
+const RegisterPage = lazy(() =>
+  import('./pages/auth/RegisterPage').then((m) => ({ default: m.RegisterPage }))
+);
+const OverviewPage = lazy(() =>
+  import('./pages/dashboard/OverviewPage').then((m) => ({ default: m.OverviewPage }))
+);
+const PaymentPage = lazy(() =>
+  import('./pages/payment/PaymentPage').then((m) => ({ default: m.PaymentPage }))
+);
+const DisbursementPage = lazy(() =>
+  import('./pages/disbursement/DisbursementPage').then((m) => ({ default: m.DisbursementPage }))
+);
+const FinanceApprovalPage = lazy(() =>
+  import('./pages/admin/FinanceApprovalPage').then((m) => ({ default: m.FinanceApprovalPage }))
+);
+const GenealogyAdminPage = lazy(() =>
+  import('./pages/admin/GenealogyAdminPage').then((m) => ({ default: m.GenealogyAdminPage }))
+);
+const NotificationLogsPage = lazy(() =>
+  import('./pages/admin/NotificationLogsPage').then((m) => ({ default: m.NotificationLogsPage }))
+);
+const FraudMonitorPage = lazy(() =>
+  import('./pages/admin/FraudMonitorPage').then((m) => ({ default: m.FraudMonitorPage }))
+);
+const VoiceDoaPage = lazy(() =>
+  import('./pages/doa/VoiceDoaPage').then((m) => ({ default: m.VoiceDoaPage }))
+);
+const PassportOcrPage = lazy(() =>
+  import('./pages/passport/PassportOcrPage').then((m) => ({ default: m.PassportOcrPage }))
+);
+const ShopPage = lazy(() =>
+  import('./pages/shop/ShopPage').then((m) => ({ default: m.ShopPage }))
+);
+const LogisticsOrdersPage = lazy(() =>
+  import('./pages/admin/LogisticsOrdersPage').then((m) => ({ default: m.LogisticsOrdersPage }))
+);
+const UmrohPackagesPage = lazy(() =>
+  import('./pages/packages/UmrohPackagesPage').then((m) => ({ default: m.UmrohPackagesPage }))
+);
+const ProfilePage = lazy(() =>
+  import('./pages/profile/ProfilePage').then((m) => ({ default: m.ProfilePage }))
+);
+
+const PageLoader: React.FC = () => (
+  <div className="flex min-h-[40vh] items-center justify-center">
+    <div className="h-8 w-8 animate-spin rounded-full border-4 border-[#E4DEC9] border-t-[#2A261E]" />
+  </div>
+);
 
 export const AppRoutes: React.FC = () => (
-  <Routes>
+  <Suspense fallback={<PageLoader />}>
+    <Routes>
     <Route path="/login" element={<LoginPage />} />
     <Route path="/register" element={<RegisterPage />} />
 
@@ -53,7 +91,8 @@ export const AppRoutes: React.FC = () => (
 
     <Route path="/" element={<Navigate to="/dashboard" replace />} />
     <Route path="*" element={<Navigate to="/dashboard" replace />} />
-  </Routes>
+    </Routes>
+  </Suspense>
 );
 
 export function App() {

@@ -21,6 +21,7 @@ import { api, extractErrorMessage } from '../../lib/api';
 import { formatIDR } from '../../lib/format';
 import { PastelBadge } from '../../components/VeylixBadges';
 import { useAuthStore } from '../../store/authStore';
+import { useLangStore } from '../../store/langStore';
 import type {
   AgentAdminItem,
   AdminSavePackageRequest,
@@ -104,6 +105,7 @@ const EMPTY_PACKAGE_FORM: AdminSavePackageRequest = {
 
 export const UmrohPackagesPage: React.FC = () => {
   const { user, agent } = useAuthStore();
+  const isEn = useLangStore((s) => s.locale === 'en');
   const role = user?.role ?? 'jamaah';
   const isSuperAdmin = role === 'super_admin';
   const isAdminOrFinance = role === 'super_admin' || role === 'finance';
@@ -405,12 +407,14 @@ export const UmrohPackagesPage: React.FC = () => {
             <div>
               <div className="flex flex-wrap items-center gap-2">
                 <h1 className="text-xl sm:text-2xl font-extrabold tracking-tight text-[#2A261E]">
-                  Paket Umroh & Keberangkatan
+                  {isEn ? 'Umrah Packages & Departures' : 'Paket Umroh & Keberangkatan'}
                 </h1>
                 <PastelBadge tone="amber">Veylix Syariah</PastelBadge>
               </div>
               <p className="mt-1 text-sm text-[#6F685A]">
-                Pilih paket keberangkatan terbaik, gunakan saldo Tabungan Umroh atau Dompet Ujroh secara transparan.
+                {isEn
+                  ? 'Choose the best departure package and transparently use your Umrah Savings or Ujroh Wallet balance.'
+                  : 'Pilih paket keberangkatan terbaik, gunakan saldo Tabungan Umroh atau Dompet Ujroh secara transparan.'}
               </p>
             </div>
           </div>
@@ -423,7 +427,7 @@ export const UmrohPackagesPage: React.FC = () => {
                 className="inline-flex items-center gap-2 rounded-2xl bg-[#2A261E] px-4 py-2.5 text-sm font-bold text-[#FDE896] shadow-xs hover:bg-[#3B362C] transition-colors"
               >
                 <Plus className="h-4 w-4" />
-                <span>+ Tambah Paket Umroh</span>
+                <span>{isEn ? '+ Add Umrah Package' : '+ Tambah Paket Umroh'}</span>
               </button>
             )}
           </div>
@@ -441,7 +445,7 @@ export const UmrohPackagesPage: React.FC = () => {
             }`}
           >
             <Plane className="h-4 w-4" />
-            <span>Daftar Paket Umroh</span>
+            <span>{isEn ? 'Umrah Package List' : 'Daftar Paket Umroh'}</span>
           </button>
 
           <button
@@ -454,7 +458,7 @@ export const UmrohPackagesPage: React.FC = () => {
             }`}
           >
             <Ticket className="h-4 w-4" />
-            <span>Booking Saya</span>
+            <span>{isEn ? 'My Bookings' : 'Booking Saya'}</span>
           </button>
 
           {isAdminOrFinance && (
@@ -468,7 +472,7 @@ export const UmrohPackagesPage: React.FC = () => {
               }`}
             >
               <ClipboardList className="h-4 w-4" />
-              <span>Kelola Booking Jamaah</span>
+              <span>{isEn ? 'Manage Pilgrim Bookings' : 'Kelola Booking Jamaah'}</span>
             </button>
           )}
         </div>

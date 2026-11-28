@@ -59,6 +59,21 @@ export function setStoredTokens(accessToken: string | null, refreshToken: string
   );
 }
 
+const IDEMPOTENT_POST_PATHS = [
+  '/transactions/dp',
+  '/payments/',
+  '/disbursements/',
+  '/packages/book',
+  '/shop/orders',
+];
+
+function generateIdempotencyKey(): string {
+  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+    return crypto.randomUUID();
+  }
+  return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12)}`;
+}
+
 api.interceptors.request.use((config: InternalAxiosRequestConfig) => {
   const { accessToken } = getStoredTokens();
   if (config.headers) {
@@ -66,6 +81,17 @@ api.interceptors.request.use((config: InternalAxiosRequestConfig) => {
       config.headers.Authorization = `Bearer ${accessToken}`;
     }
     config.headers['X-Device-Fingerprint'] = getDeviceFingerprint();
+
+    const method = config.method?.toUpperCase();
+    const url = config.url ?? '';
+    if (
+      method === 'POST' &&
+      IDEMPOTENT_POST_PATHS.some((path) => url.includes(path)) &&
+      !config.headers['Idempotency-Key'] &&
+      !config.headers['idempotency-key']
+    ) {
+      config.headers['Idempotency-Key'] = generateIdempotencyKey();
+    }
   }
   return config;
 });

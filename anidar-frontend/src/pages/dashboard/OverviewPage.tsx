@@ -21,6 +21,7 @@ import {
 } from 'lucide-react';
 import { api } from '../../lib/api';
 import { useAuthStore } from '../../store/authStore';
+import { useLangStore } from '../../store/langStore';
 import { KabahBadge, PastelBadge, RankBadge } from '../../components/VeylixBadges';
 import { AnimatedIDR } from '../../components/VeylixMotion';
 import { formatDateTime, formatIDR, RANK_LABELS } from '../../lib/format';
@@ -72,6 +73,7 @@ const FIVE_POS_RULES = [
 
 export const OverviewPage: React.FC = () => {
   const { user, agent } = useAuthStore();
+  const isEn = useLangStore((s) => s.locale === 'en');
   const [dashboard, setDashboard] = useState<AgentDashboardData | null>(null);
   const [copied, setCopied] = useState(false);
 
@@ -177,17 +179,19 @@ export const OverviewPage: React.FC = () => {
                 <span>Command Center • {user?.role?.toUpperCase()}</span>
               </PastelBadge>
               <h1 className="mt-3 text-2xl font-extrabold tracking-tight text-[#2A261E]">
-                Ringkasan Ekosistem Anidar Travel
+                {isEn ? 'Anidar Travel Ecosystem Overview' : 'Ringkasan Ekosistem Anidar Travel'}
               </h1>
               <p className="mt-1 text-sm text-[#6F685A]">
-                Pantau arus DP masuk, distribusi 5 Pos Zero-Deficit, dan persetujuan keuangan Syariah.
+                {isEn
+                  ? 'Monitor incoming DP flow, 5-Post Zero-Deficit distribution, and Syariah finance approvals.'
+                  : 'Pantau arus DP masuk, distribusi 5 Pos Zero-Deficit, dan persetujuan keuangan Syariah.'}
               </p>
             </div>
             <Link
               to="/admin/finance"
               className="inline-flex items-center gap-2 rounded-2xl bg-[#2A261E] px-5 py-3 text-xs font-bold text-[#FDE896] hover:scale-[1.01] transition-transform"
             >
-              <span>Buka Antrean Finance</span>
+              <span>{isEn ? 'Open Finance Queue' : 'Buka Antrean Finance'}</span>
               <ArrowUpRight className="h-4 w-4" />
             </Link>
           </div>
@@ -573,14 +577,16 @@ export const OverviewPage: React.FC = () => {
               className="inline-flex items-center gap-1.5 rounded-full bg-[#FDE896] px-4 py-2 text-xs font-bold text-[#2A261E] shadow-xs hover:bg-[#f9df75]"
             >
               <CreditCard className="h-3.5 w-3.5" />
-              Bayar DP Umroh
+              {isEn ? 'Pay Umrah DP' : 'Bayar DP Umroh'}
             </Link>
             <Link
               to="/disbursement"
               className="inline-flex items-center gap-1.5 rounded-full bg-[#2A261E] px-4 py-2 text-xs font-bold text-[#FDE896]"
             >
               <Wallet className="h-3.5 w-3.5" />
-              {hasCompletedUmrah ? 'Tarik Ujroh 24/7' : 'Konversi Tabungan'}
+              {hasCompletedUmrah
+                ? (isEn ? 'Withdraw Ujroh 24/7' : 'Tarik Ujroh 24/7')
+                : (isEn ? 'Convert to Savings' : 'Konversi Tabungan')}
             </Link>
           </div>
         </div>

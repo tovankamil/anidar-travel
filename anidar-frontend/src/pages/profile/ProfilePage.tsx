@@ -10,11 +10,13 @@ import {
 } from 'lucide-react';
 import { api, extractErrorMessage } from '../../lib/api';
 import { useAuthStore } from '../../store/authStore';
+import { useLangStore } from '../../store/langStore';
 
 const BANKS = ['BSI', 'BCA', 'MANDIRI', 'BRI', 'BNI'] as const;
 
 export const ProfilePage: React.FC = () => {
   const { user, agent, fetchProfile } = useAuthStore();
+  const isEn = useLangStore((s) => s.locale === 'en');
 
   const [profileForm, setProfileForm] = useState({
     name: user?.name ?? '',
@@ -113,10 +115,12 @@ export const ProfilePage: React.FC = () => {
     <div className="space-y-6">
       <div>
         <h1 className="text-2xl font-extrabold tracking-tight text-[#2A261E]">
-          Profil &amp; Keamanan
+          {isEn ? 'Profile & Security' : 'Profil & Keamanan'}
         </h1>
         <p className="mt-1 text-sm text-[#6F685A]">
-          Kelola identitas diri, rekening pencairan ujroh, dan kata sandi akun Anda.
+          {isEn
+            ? 'Manage your personal identity, ujroh disbursement bank account, and account password.'
+            : 'Kelola identitas diri, rekening pencairan ujroh, dan kata sandi akun Anda.'}
         </p>
       </div>
 
@@ -279,7 +283,11 @@ export const ProfilePage: React.FC = () => {
                 className="flex w-full items-center justify-center gap-2 rounded-2xl bg-[#2A261E] px-5 py-3 text-sm font-bold text-[#FDE896] transition-transform hover:scale-[1.01] disabled:opacity-60"
               >
                 <Save className="h-4 w-4" />
-                <span>{profileSaving ? 'Menyimpan...' : 'Simpan Perubahan Profil'}</span>
+                <span>
+                  {profileSaving
+                    ? (isEn ? 'Saving...' : 'Menyimpan...')
+                    : (isEn ? 'Save Profile Changes' : 'Simpan Perubahan Profil')}
+                </span>
               </button>
             </div>
           </form>
@@ -374,7 +382,11 @@ export const ProfilePage: React.FC = () => {
                 className="flex w-full items-center justify-center gap-2 rounded-2xl border border-[#2A261E] bg-[#FBF9F4] px-5 py-3 text-sm font-bold text-[#2A261E] transition-colors hover:bg-[#FDE896] disabled:opacity-60"
               >
                 <KeyRound className="h-4 w-4" />
-                <span>{passwordSaving ? 'Memproses...' : 'Ubah Kata Sandi'}</span>
+                <span>
+                  {passwordSaving
+                    ? (isEn ? 'Processing...' : 'Memproses...')
+                    : (isEn ? 'Change Password' : 'Ubah Kata Sandi')}
+                </span>
               </button>
             </div>
           </form>
