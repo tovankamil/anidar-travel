@@ -36,7 +36,8 @@ A Shariah-compliant Umroh Travel & Agency FinTech Ecosystem built with **Go (Gin
   - Dedicated `/profile` portal for partners and members to update personal identity, NIK, bank account details (`PUT /api/v1/auth/profile`), and change passwords (`PUT /api/v1/auth/password`).
 - **IT Infrastructure, WAF, DB CRUD & Dynamic RBAC (`/admin/it`)**:
   - **Real-time Server Telemetry & DDoS Monitor**: Live CPU, Goroutines, Process/Host Memory, RPS, Traffic History, Top IPs, and automated DDoS spike alerts.
-  - **Web Application Firewall (WAF)**: Detects SQLi, XSS, Path Traversal, and flood anomalies (`waf_events`), with manual/automatic IP blocking (`blocked_ips`).
+  - **Web Application Firewall (WAF) & Mitra Threat Attribution**: Detects `SQL_INJECTION`, `XSS_INJECTION`, `PATH_TRAVERSAL`, `SCANNER_PROBE`, `DDOS_FLOOD`, `BRUTE_FORCE_CRACK` (failed login sliding window), `PRIVILEGE_ESCALATION`, and `JWT_TAMPER` (`waf_events`), attributing offending Mitra/user accounts (`user_id`, `username`, `role`) with one-click **Suspend/Unsuspend Account** and manual/automatic IP blocking (`blocked_ips`).
+  - **Specific IP Geolocation**: Enriches Top IPs, WAF Events, and Activity Logs with **Country**, **Region/Province**, **City**, and **ISP** via Cloudflare headers and a 24-hour cached GeoIP resolver (`pkg/utils/geoip.go`).
   - **Activity Log & PostgreSQL CRUD Explorer**: Full request audit trail (username, role, IP, latency, status) and safe table browser with row Create/Update/Delete.
   - **Dynamic RBAC Menu Manager (Strictly `admin_it` Only)**: Configures per-role menu permissions (`role_menu_permissions`) for `agent` (Mitra), `jamaah`, `admin_it`, `super_admin`, `logistics`, and `finance`. Mitra menus (`Paket Umroh`, `Pembayaran DP`, `Pencairan & Tabungan`, `Voice Doa Ka'bah`, `Toko Ibadah`) are enabled by default only for Mitra/Jamaah and hidden from Admin roles.
 - **Dashboard World Time & Login Experience**:
@@ -123,7 +124,7 @@ Anidar Travel uses a cohesive **Anidar Warm Cream** design system tailored for r
 ├── anidar-backend/
 │   ├── cmd/api/                    # Main server & 13 Go integration/security test files
 │   ├── db/
-│   │   ├── migrations/             # SQL up/down migrations (000001 - 000006)
+│   │   ├── migrations/             # SQL up/down migrations (000001 - 000007)
 │   │   └── seeds/                  # Initial & 5-level hierarchy seed scripts
 │   ├── internal/
 │   │   ├── config/                 # Environment configuration loader
@@ -174,6 +175,7 @@ SQL migrations are located in `anidar-backend/db/migrations/`:
 4. `000004_umroh_packages_bookings.up.sql` — Umroh packages catalog and jamaah bookings.
 5. `000005_admin_it_activity_waf.up.sql` — `activity_logs`, `waf_events`, `blocked_ips`, and `admin_it` user seed.
 6. `000006_rbac_menu_permissions.up.sql` — `role_menu_permissions` matrix table and default per-role menu seeds.
+7. `000007_waf_geo_mitra_threat.up.sql` — Adds offender attribution (`user_id`, `username`, `role`) and IP Geolocation (`country`, `country_code`, `region`, `city`, `isp`) columns to `waf_events` and `activity_logs`.
 
 ---
 
@@ -194,7 +196,7 @@ SQL migrations are located in `anidar-backend/db/migrations/`:
 - `security_pentest_test.go` — RBAC boundary checks, JWT tampering, and SQL/payload validation.
 - `shop_test.go` — E-commerce checkout and logistics shipping updates.
 - `umroh_package_test.go` — Package listing, seat locking (`FOR UPDATE`), and wallet/savings deduction.
-- `internal/middleware/idempotency_test.go` & `internal/middleware/waf_test.go` — HTTP `Idempotency-Key` replay/concurrency guard and WAF SQLi/XSS/flood detection tests.
+- `internal/middleware/idempotency_test.go`, `internal/middleware/waf_test.go` & `pkg/utils/geoip_test.go` — HTTP `Idempotency-Key` replay/concurrency guard, WAF SQLi/XSS/brute-force/privilege-escalation/JWT-tamper detection, and GeoIP resolver cache tests.
 
 Run backend tests:
 ```bash
@@ -203,7 +205,7 @@ go test ./...
 ```
 
 ### Frontend Test Suites (`anidar-frontend/src/__tests__/`)
-43 automated tests across 10 suites:
+44 automated tests across 10 suites:
 - `AdminITPage.test.tsx` — Telemetry KPIs, DDoS banner, IP block/unblock, Activity Log, and DB CRUD explorer.
 - `CommissionHistory.test.tsx` — 5-Pos Zero-Deficit rules, Admin DP bonus modal, and Agent personal bonus history.
 - `PassportOcrAndFraud.test.tsx` — MRZ parser UI and Super Admin fraud monitor unblock controls.
