@@ -55,7 +55,7 @@ CREATE TABLE IF NOT EXISTS blocked_ips (
     created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 
--- 5. Seed Admin IT User (Default password: Password123!)
+-- 5. Seed Admin IT User (Default password: Bismillah2026!)
 INSERT INTO users (name, email, phone, password_hash, role, is_active)
 VALUES (
     'Admin IT Operations',
