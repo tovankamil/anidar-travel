@@ -186,4 +186,25 @@ describe('Halaman Profil & Keamanan (ProfilePage)', () => {
 
     expect(screen.getByText(/Kata sandi berhasil diubah/i)).toBeInTheDocument();
   });
+
+  it('toggles password visibility via eye icon buttons', () => {
+    render(
+      <MemoryRouter>
+        <ProfilePage />
+      </MemoryRouter>
+    );
+
+    const currentInput = screen.getByLabelText(/Kata Sandi Saat Ini/i) as HTMLInputElement;
+    expect(currentInput.type).toBe('password');
+
+    const toggleButtons = screen.getAllByRole('button', { name: /Tampilkan kata sandi/i });
+    expect(toggleButtons.length).toBe(3);
+
+    fireEvent.click(toggleButtons[0]);
+    expect(currentInput.type).toBe('text');
+
+    const hideButton = screen.getByRole('button', { name: /Sembunyikan kata sandi/i });
+    fireEvent.click(hideButton);
+    expect(currentInput.type).toBe('password');
+  });
 });

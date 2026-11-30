@@ -4,6 +4,7 @@ import { Sparkles, Lock, User, ArrowRight, AlertCircle } from 'lucide-react';
 import { useAuthStore } from '../../store/authStore';
 import { pickLocale, useLangStore } from '../../store/langStore';
 import { LanguageSwitcher } from '../../components/LanguageSwitcher';
+import { PasswordInput } from '../../components/PasswordInput';
 
 export const LoginPage: React.FC = () => {
   const navigate = useNavigate();
@@ -120,24 +121,20 @@ export const LoginPage: React.FC = () => {
               >
                 {pickLocale(locale, 'Kata Sandi', 'Password', 'كلمة المرور')}
               </label>
-              <div className="relative">
-                <Lock className="pointer-events-none absolute start-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#6F685A]" />
-                <input
-                  id="login-password"
-                  name="password"
-                  type="password"
-                  required
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  placeholder={pickLocale(
-                    locale,
-                    'Minimal 8 karakter',
-                    'Minimum 8 characters',
-                    '8 أحرف على الأقل'
-                  )}
-                  className="veylix-input w-full py-2.5 ps-10 pe-4 text-sm"
-                />
-              </div>
+              <PasswordInput
+                id="login-password"
+                name="password"
+                required
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                startIcon={<Lock className="h-4 w-4" />}
+                placeholder={pickLocale(
+                  locale,
+                  'Minimal 8 karakter',
+                  'Minimum 8 characters',
+                  '8 أحرف على الأقل'
+                )}
+              />
             </div>
 
             <button

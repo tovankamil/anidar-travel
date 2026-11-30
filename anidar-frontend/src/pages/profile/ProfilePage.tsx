@@ -11,6 +11,7 @@ import {
 import { api, extractErrorMessage } from '../../lib/api';
 import { useAuthStore } from '../../store/authStore';
 import { pickLocale, useLangStore } from '../../store/langStore';
+import { PasswordInput } from '../../components/PasswordInput';
 
 const BANKS = ['BSI', 'BCA', 'MANDIRI', 'BRI', 'BNI'] as const;
 
@@ -331,16 +332,14 @@ export const ProfilePage: React.FC = () => {
               <label htmlFor="current-password" className="mb-1 block text-xs font-semibold text-[#2A261E]">
                 Kata Sandi Saat Ini
               </label>
-              <input
+              <PasswordInput
                 id="current-password"
-                type="password"
                 required
                 value={passwordForm.current_password}
                 onChange={(e) =>
                   setPasswordForm((p) => ({ ...p, current_password: e.target.value }))
                 }
                 placeholder="Masukkan kata sandi saat ini"
-                className="veylix-input w-full px-3.5 py-2.5 text-sm"
               />
             </div>
 
@@ -348,16 +347,14 @@ export const ProfilePage: React.FC = () => {
               <label htmlFor="new-password" className="mb-1 block text-xs font-semibold text-[#2A261E]">
                 Kata Sandi Baru
               </label>
-              <input
+              <PasswordInput
                 id="new-password"
-                type="password"
                 required
                 value={passwordForm.new_password}
                 onChange={(e) =>
                   setPasswordForm((p) => ({ ...p, new_password: e.target.value }))
                 }
                 placeholder="Minimal 8 karakter"
-                className="veylix-input w-full px-3.5 py-2.5 text-sm"
               />
             </div>
 
@@ -365,16 +362,14 @@ export const ProfilePage: React.FC = () => {
               <label htmlFor="confirm-password" className="mb-1 block text-xs font-semibold text-[#2A261E]">
                 Konfirmasi Kata Sandi Baru
               </label>
-              <input
+              <PasswordInput
                 id="confirm-password"
-                type="password"
                 required
                 value={passwordForm.confirm_password}
                 onChange={(e) =>
                   setPasswordForm((p) => ({ ...p, confirm_password: e.target.value }))
                 }
                 placeholder="Ulangi kata sandi baru"
-                className="veylix-input w-full px-3.5 py-2.5 text-sm"
               />
             </div>
 

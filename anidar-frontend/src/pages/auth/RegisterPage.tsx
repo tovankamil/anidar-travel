@@ -4,6 +4,7 @@ import { Sparkles, AlertCircle, CheckCircle2, ArrowRight } from 'lucide-react';
 import { useAuthStore } from '../../store/authStore';
 import { pickLocale, useLangStore } from '../../store/langStore';
 import { LanguageSwitcher } from '../../components/LanguageSwitcher';
+import { PasswordInput } from '../../components/PasswordInput';
 
 const BANKS = ['BSI', 'BCA', 'MANDIRI', 'BRI', 'BNI'];
 
@@ -219,14 +220,14 @@ export const RegisterPage: React.FC = () => {
               <label className="mb-1 block text-xs font-semibold">
                 {pickLocale(locale, 'Kata Sandi', 'Password', 'كلمة المرور')}
               </label>
-              <input
-                type="password"
+              <PasswordInput
+                id="register-password"
+                name="password"
                 required
                 minLength={8}
                 value={form.password}
                 onChange={(e) => handleChange('password', e.target.value)}
                 placeholder={pickLocale(locale, 'Min. 8 karakter', 'Min. 8 characters', '8 أحرف على الأقل')}
-                className="veylix-input w-full px-3.5 py-2.5 text-sm"
               />
             </div>
 
