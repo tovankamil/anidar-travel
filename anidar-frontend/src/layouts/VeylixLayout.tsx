@@ -479,27 +479,45 @@ export const VeylixLayout: React.FC = () => {
               </button>
             </div>
 
-            <nav className="mt-4 flex-1 space-y-1.5">
-              {visibleNav.map((item) => {
-                const Icon = item.icon;
-                return (
-                  <NavLink
-                    key={item.to}
-                    to={item.to}
-                    onClick={() => setDrawerOpen(false)}
-                    className={({ isActive }) =>
-                      `flex items-center gap-3 rounded-2xl px-4 py-3 text-sm font-semibold ${
-                        isActive
-                          ? 'bg-[#FDE896] text-[#2A261E]'
-                          : 'text-[#5A5346] hover:bg-[#FBF9F4]/70'
-                      }`
-                    }
-                  >
-                    <Icon className="h-4.5 w-4.5" />
-                    <span>{pickLocale(locale, item.label, item.labelEn, item.labelAr)}</span>
-                  </NavLink>
-                );
-              })}
+            <nav className="mt-4 flex-1 space-y-1.5 overflow-y-auto pr-1">
+              {(() => {
+                const bottomRoutes = new Set(visibleNav.slice(0, 4).map((i) => i.to));
+                const drawerItems = visibleNav.filter((item) => !bottomRoutes.has(item.to));
+                if (drawerItems.length === 0) {
+                  return (
+                    <p className="rounded-2xl border border-[#E4DEC9] bg-[#FBF9F4]/80 px-4 py-3 text-xs text-[#6F685A]">
+                      {pickLocale(
+                        locale,
+                        'Semua menu aktif sudah tersedia pada navigasi tab di bawah.',
+                        'All active menus are already available in the bottom navigation tabs.',
+                        'جميع القوائم النشطة متوفرة في شريط التنقل السفلي.'
+                      )}
+                    </p>
+                  );
+                }
+                return drawerItems.map((item) => {
+                  const Icon = item.icon;
+                  return (
+                    <NavLink
+                      key={item.to}
+                      to={item.to}
+                      onClick={() => setDrawerOpen(false)}
+                      className={({ isActive }) =>
+                        `flex items-center gap-3 rounded-2xl px-4 py-3 text-sm font-semibold transition-colors ${
+                          isActive
+                            ? 'bg-[#FDE896] text-[#2A261E]'
+                            : 'text-[#5A5346] hover:bg-[#FBF9F4]/70'
+                        }`
+                      }
+                    >
+                      <Icon className="h-4.5 w-4.5 shrink-0" />
+                      <span className="truncate">
+                        {pickLocale(locale, item.label, item.labelEn, item.labelAr)}
+                      </span>
+                    </NavLink>
+                  );
+                });
+              })()}
             </nav>
 
             {installPrompt && (
@@ -526,8 +544,11 @@ export const VeylixLayout: React.FC = () => {
       )}
 
       {/* Mobile-First Sticky Bottom Navigation Bar */}
-      <nav className="fixed bottom-0 left-0 right-0 z-40 border-t border-[#E4DEC9] bg-[#FBF9F4]/95 backdrop-blur-md px-2 py-1.5 lg:hidden">
-        <div className="mx-auto flex max-w-md items-center justify-around">
+      <nav
+        aria-label={pickLocale(locale, 'Navigasi Bawah', 'Bottom Navigation', 'شريط التنقل السفلي')}
+        className="fixed bottom-0 left-0 right-0 z-40 border-t border-[#E4DEC9] bg-[#FBF9F4]/95 backdrop-blur-md px-2 py-1.5 lg:hidden"
+      >
+        <div className="mx-auto grid max-w-lg grid-flow-col auto-cols-fr gap-1">
           {visibleNav.slice(0, 4).map((item) => {
             const Icon = item.icon;
             return (
@@ -535,15 +556,17 @@ export const VeylixLayout: React.FC = () => {
                 key={item.to}
                 to={item.to}
                 className={({ isActive }) =>
-                  `flex flex-col items-center gap-0.5 rounded-2xl px-3 py-1.5 text-[11px] font-semibold transition-colors ${
+                  `flex min-w-0 flex-col items-center justify-center gap-0.5 rounded-2xl px-2 py-1.5 text-[11px] font-semibold transition-colors ${
                     isActive
                       ? 'bg-[#FDE896] text-[#2A261E]'
-                      : 'text-[#6F685A]'
+                      : 'text-[#6F685A] hover:bg-[#EAE4D6]/60'
                   }`
                 }
               >
-                <Icon className="h-4.5 w-4.5" />
-                <span>{pickLocale(locale, item.shortLabel, item.shortLabelEn, item.shortLabelAr)}</span>
+                <Icon className="h-4.5 w-4.5 shrink-0" />
+                <span className="max-w-full truncate">
+                  {pickLocale(locale, item.shortLabel, item.shortLabelEn, item.shortLabelAr)}
+                </span>
               </NavLink>
             );
           })}

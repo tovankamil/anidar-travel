@@ -3,6 +3,7 @@ package http
 import (
 	"net/http"
 	"strconv"
+	"strings"
 
 	"anidar-backend/internal/domain"
 	"anidar-backend/internal/service"
@@ -53,6 +54,18 @@ func (h *NotificationHandler) SendTestNotification(c *gin.Context) {
 	if err := c.ShouldBindJSON(&req); err != nil {
 		utils.JSONError(c, http.StatusBadRequest, "Parameter notifikasi uji coba tidak valid", err.Error())
 		return
+	}
+
+	if strings.TrimSpace(req.Recipient) == "" {
+		if req.Channel == domain.NotificationChannelEmail {
+			req.Recipient = "artikel.jakarta@gmail.com"
+		} else {
+			utils.JSONError(c, http.StatusBadRequest, "Nomor WhatsApp penerima wajib diisi", nil)
+			return
+		}
+	}
+	if strings.TrimSpace(req.EventType) == "" {
+		req.EventType = domain.EventRegistrationWelcome
 	}
 
 	if err := h.notificationService.SendTestNotification(c.Request.Context(), &req); err != nil {

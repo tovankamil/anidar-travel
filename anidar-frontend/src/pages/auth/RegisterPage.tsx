@@ -71,12 +71,22 @@ export const RegisterPage: React.FC = () => {
       setSuccessMsg(
         pickLocale(
           locale,
-          'Pendaftaran berhasil! Mengarahkan ke dashboard...',
-          'Registration successful! Redirecting to dashboard...',
-          'تم التسجيل بنجاح! جارٍ التوجيه إلى لوحة التحكم...'
+          'Pendaftaran berhasil! Mengarahkan ke halaman selamat datang...',
+          'Registration successful! Redirecting to welcome page...',
+          'تم التسجيل بنجاح! جارٍ التوجيه إلى صفحة الترحيب...'
         )
       );
-      setTimeout(() => navigate('/dashboard'), 800);
+      setTimeout(
+        () =>
+          navigate('/register/welcome', {
+            state: {
+              name: form.name.trim(),
+              email: form.email.trim(),
+              phone: form.phone.trim(),
+            },
+          }),
+        400
+      );
     } catch {
       // handled by store
     }

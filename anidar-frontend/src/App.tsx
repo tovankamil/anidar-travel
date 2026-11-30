@@ -12,6 +12,9 @@ const LoginPage = lazy(() =>
 const RegisterPage = lazy(() =>
   import('./pages/auth/RegisterPage').then((m) => ({ default: m.RegisterPage }))
 );
+const RegisterWelcomePage = lazy(() =>
+  import('./pages/auth/RegisterWelcomePage').then((m) => ({ default: m.RegisterWelcomePage }))
+);
 const OverviewPage = lazy(() =>
   import('./pages/dashboard/OverviewPage').then((m) => ({ default: m.OverviewPage }))
 );
@@ -66,6 +69,7 @@ export const AppRoutes: React.FC = () => (
     <Routes>
     <Route path="/login" element={<LoginPage />} />
     <Route path="/register" element={<RegisterPage />} />
+    <Route path="/register/welcome" element={<RegisterWelcomePage />} />
 
     <Route element={<ProtectedRoute />}>
       <Route element={<VeylixLayout />}>

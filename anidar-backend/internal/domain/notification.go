@@ -61,7 +61,7 @@ type NotificationJob struct {
 // SendTestNotificationRequest represents admin payload to trigger a test notification
 type SendTestNotificationRequest struct {
 	Channel       string `json:"channel" binding:"required,oneof=whatsapp email"`
-	Recipient     string `json:"recipient" binding:"required"`
+	Recipient     string `json:"recipient"`
 	RecipientName string `json:"recipient_name"`
 	EventType     string `json:"event_type"`
 	Message       string `json:"message"`

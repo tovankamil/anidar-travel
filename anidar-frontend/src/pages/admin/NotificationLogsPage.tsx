@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Bell, Mail, MessageSquare, RefreshCw, AlertCircle } from 'lucide-react';
+import { Bell, Mail, MessageSquare, RefreshCw, AlertCircle, Send, CheckCircle2 } from 'lucide-react';
 import { api, extractErrorMessage } from '../../lib/api';
 import { formatDateTime } from '../../lib/format';
 import { PastelBadge } from '../../components/VeylixBadges';
@@ -15,6 +15,31 @@ export const NotificationLogsPage: React.FC = () => {
   const [channelFilter, setChannelFilter] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [testEmail, setTestEmail] = useState('artikel.jakarta@gmail.com');
+  const [sendingTest, setSendingTest] = useState(false);
+  const [testMsg, setTestMsg] = useState<string | null>(null);
+
+  const handleSendTestEmail = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSendingTest(true);
+    setError(null);
+    setTestMsg(null);
+    try {
+      const targetEmail = testEmail.trim() || 'artikel.jakarta@gmail.com';
+      await api.post('/admin/notifications/test', {
+        channel: 'email',
+        recipient: targetEmail,
+        recipient_name: 'Tester Anidar',
+        event_type: 'auth.welcome',
+      });
+      setTestMsg(`Test email sambutan CS berhasil dijadwalkan ke ${targetEmail}.`);
+      window.setTimeout(() => loadLogs(), 500);
+    } catch (err) {
+      setError(extractErrorMessage(err, 'Gagal mengirim test email'));
+    } finally {
+      setSendingTest(false);
+    }
+  };
 
   const loadLogs = async (channel = channelFilter) => {
     setLoading(true);
@@ -81,6 +106,32 @@ export const NotificationLogsPage: React.FC = () => {
             <span>{error}</span>
           </div>
         )}
+
+        {testMsg && (
+          <div className="mt-4 flex items-center gap-2 rounded-2xl border border-[#BCEAD3] bg-[#DFF5EA] p-3.5 text-xs font-medium text-[#0F6B46]">
+            <CheckCircle2 className="h-4 w-4 shrink-0" />
+            <span>{testMsg}</span>
+          </div>
+        )}
+
+        <form onSubmit={handleSendTestEmail} className="mt-4 flex flex-wrap items-center gap-2 border-t border-[#E4DEC9]/70 pt-4">
+          <span className="text-xs font-bold text-[#2A261E]">Test Email CS (Default Tester):</span>
+          <input
+            type="email"
+            value={testEmail}
+            onChange={(e) => setTestEmail(e.target.value)}
+            placeholder="artikel.jakarta@gmail.com"
+            className="veylix-input w-64 px-3.5 py-2 text-xs"
+          />
+          <button
+            type="submit"
+            disabled={sendingTest}
+            className="inline-flex items-center gap-1.5 rounded-full bg-[#2A261E] px-4 py-2 text-xs font-bold text-[#FDE896] hover:bg-[#3c372c] disabled:opacity-60"
+          >
+            <Send className="h-3.5 w-3.5" />
+            {sendingTest ? 'Mengirim...' : 'Kirim Test Email'}
+          </button>
+        </form>
       </section>
 
       <section className="veylix-card p-6">

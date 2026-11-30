@@ -5,6 +5,8 @@ import (
 	"encoding/json"
 	"fmt"
 	"log"
+	"net/smtp"
+	"os"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -48,6 +50,55 @@ func (s *SimulatedEmailSender) SendEmail(_ context.Context, toEmail string, subj
 	return nil
 }
 
+// SMTPEmailSender sends real transactional emails from CS Anidar Travel when SMTP_HOST is configured.
+type SMTPEmailSender struct {
+	Host      string
+	Port      string
+	User      string
+	Pass      string
+	FromEmail string
+	FromName  string
+}
+
+func (s *SMTPEmailSender) SendEmail(_ context.Context, toEmail, subject, htmlBody, textBody string, _ map[string]interface{}) error {
+	addr := s.Host + ":" + s.Port
+	fromName := s.FromName
+	if fromName == "" {
+		fromName = "CS Anidar Travel"
+	}
+	fromEmail := s.FromEmail
+	if fromEmail == "" {
+		fromEmail = "cs@anidartravel.com"
+	}
+
+	boundary := "ANIDAR-MIME-BOUNDARY-2026"
+	var msg strings.Builder
+	msg.WriteString(fmt.Sprintf("From: %s <%s>\r\n", fromName, fromEmail))
+	msg.WriteString(fmt.Sprintf("To: %s\r\n", toEmail))
+	msg.WriteString(fmt.Sprintf("Reply-To: %s\r\n", fromEmail))
+	msg.WriteString(fmt.Sprintf("Subject: %s\r\n", subject))
+	msg.WriteString("MIME-Version: 1.0\r\n")
+	msg.WriteString(fmt.Sprintf("Content-Type: multipart/alternative; boundary=\"%s\"\r\n\r\n", boundary))
+
+	if textBody != "" {
+		msg.WriteString(fmt.Sprintf("--%s\r\n", boundary))
+		msg.WriteString("Content-Type: text/plain; charset=\"UTF-8\"\r\n\r\n")
+		msg.WriteString(textBody + "\r\n\r\n")
+	}
+	if htmlBody != "" {
+		msg.WriteString(fmt.Sprintf("--%s\r\n", boundary))
+		msg.WriteString("Content-Type: text/html; charset=\"UTF-8\"\r\n\r\n")
+		msg.WriteString(htmlBody + "\r\n\r\n")
+	}
+	msg.WriteString(fmt.Sprintf("--%s--\r\n", boundary))
+
+	var auth smtp.Auth
+	if s.User != "" && s.Pass != "" {
+		auth = smtp.PlainAuth("", s.User, s.Pass, s.Host)
+	}
+	return smtp.SendMail(addr, auth, fromEmail, []string{toEmail}, []byte(msg.String()))
+}
+
 // NotificationService manages non-blocking dual-channel notifications via an async worker pool
 type NotificationService interface {
 	Start()
@@ -85,7 +136,22 @@ func NewNotificationService(
 		waSender = &SimulatedWhatsAppSender{}
 	}
 	if emailSender == nil {
-		emailSender = &SimulatedEmailSender{}
+		if smtpHost := strings.TrimSpace(os.Getenv("SMTP_HOST")); smtpHost != "" {
+			port := strings.TrimSpace(os.Getenv("SMTP_PORT"))
+			if port == "" {
+				port = "587"
+			}
+			emailSender = &SMTPEmailSender{
+				Host:      smtpHost,
+				Port:      port,
+				User:      strings.TrimSpace(os.Getenv("SMTP_USER")),
+				Pass:      os.Getenv("SMTP_PASS"),
+				FromEmail: strings.TrimSpace(os.Getenv("SMTP_FROM_EMAIL")),
+				FromName:  strings.TrimSpace(os.Getenv("SMTP_FROM_NAME")),
+			}
+		} else {
+			emailSender = &SimulatedEmailSender{}
+		}
 	}
 	return &notificationService{
 		cfg:         cfg,
@@ -376,13 +442,34 @@ func formatEmailTemplate(job domain.NotificationJob) (subject string, htmlBody s
 	switch job.EventType {
 	case domain.EventRegistrationWelcome:
 		refCode, _ := meta["referral_code"].(string)
-		subject = "Selamat Datang di Anidar Travel Smart Ecosystem"
+		subject = "Selamat Datang di Anidar Travel — Pesan Resmi dari CS Anidar"
 		textBody = fmt.Sprintf(
-			"Assalamu'alaikum %s,\n\nSelamat bergabung sebagai Mitra Anidar Travel.\nKode Referral Anda: %s\n\nSilakan lanjutkan pembayaran DP Keagenan Rp 1.000.000 untuk mengaktifkan Tabungan Umroh & hak Ujroh Anda.",
-			name, refCode,
+			"Assalamu'alaikum %s,\n\nSelamat bergabung bersama keluarga besar Anidar Travel Smart Ecosystem!\n\n"+
+				"Detail Akun Anda:\n"+
+				"- Nama: %s\n"+
+				"- Kode Referral Mitra: %s\n\n"+
+				"Langkah Berikutnya:\n"+
+				"1. Lakukan pembayaran DP Keagenan / Umroh Rp 1.000.000 melalui Portal (BSI VA / QRIS / Transfer).\n"+
+				"2. Jelajahi Paket Umroh Reguler, VIP Ramadhan, dan Plus Turki di https://anidar.tofan.my.id.\n\n"+
+				"Jika membutuhkan bantuan, hubungi Customer Service kami:\n"+
+				"- Email: cs@anidartravel.com\n"+
+				"- WhatsApp CS: 0822-9230-1999 (https://wa.me/6282292301999)\n\n"+
+				"Salam hangat,\nCS Anidar Travel",
+			name, name, refCode,
 		)
 		htmlBody = fmt.Sprintf(
-			"<h2>Assalamu'alaikum %s</h2><p>Selamat bergabung di <strong>Anidar Travel Smart Ecosystem</strong>.</p><p>Kode Referral Anda: <strong>%s</strong></p>",
+			`<div style="font-family:Segoe UI,Arial,sans-serif;max-width:600px;margin:auto;background:#FBF9F4;border:1px solid #E4DEC9;border-radius:16px;padding:28px;color:#2A261E;">
+				<h2 style="margin-top:0;color:#2A261E;">Assalamu'alaikum %s, Selamat Datang di Anidar Travel!</h2>
+				<p>Terima kasih telah mendaftar di <strong>Anidar Travel Smart Ecosystem</strong>. Akun Anda telah aktif dan siap digunakan.</p>
+				<div style="background:#FFFFFF;border:1px solid #E4DEC9;border-radius:12px;padding:16px;margin:18px 0;">
+					<p style="margin:4px 0;"><strong>Kode Referral Mitra Anda:</strong> <span style="color:#8A6100;font-weight:bold;">%s</span></p>
+					<p style="margin:4px 0;"><strong>Portal Resmi:</strong> <a href="https://anidar.tofan.my.id" style="color:#0F6B46;">anidar.tofan.my.id</a></p>
+				</div>
+				<p>Silakan lanjutkan pembayaran DP Rp 1.000.000 untuk mengaktifkan Tabungan Umroh &amp; hak Ujroh 5-Pos Zero-Deficit Anda.</p>
+				<hr style="border:none;border-top:1px solid #E4DEC9;margin:20px 0;" />
+				<p style="font-size:13px;color:#6F685A;">Butuh bantuan? Hubungi <strong>CS Anidar Travel</strong>:<br/>
+				Email: cs@anidartravel.com • WhatsApp: <a href="https://wa.me/6282292301999" style="color:#0F6B46;">0822-9230-1999</a></p>
+			</div>`,
 			name, refCode,
 		)
 	case domain.EventPaymentSettled:
