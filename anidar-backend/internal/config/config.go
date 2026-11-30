@@ -11,9 +11,16 @@ import (
 type Config struct {
 	Server   ServerConfig
 	Database DatabaseConfig
+	Redis    RedisConfig
 	JWT      JWTConfig
 	Business BusinessConfig
 	Payment  PaymentConfig
+}
+
+type RedisConfig struct {
+	Addr     string
+	Password string
+	DB       int
 }
 
 type PaymentConfig struct {
@@ -107,6 +114,11 @@ func LoadConfig(envPath ...string) (*Config, error) {
 		},
 		Payment: PaymentConfig{
 			WebhookSecret: getEnv("PAYMENT_WEBHOOK_SECRET", "anidar-payment-webhook-secret-key-2026-sha512"),
+		},
+		Redis: RedisConfig{
+			Addr:     getEnv("REDIS_ADDR", "127.0.0.1:6379"),
+			Password: getEnv("REDIS_PASSWORD", ""),
+			DB:       getEnvInt("REDIS_DB", 0),
 		},
 	}
 

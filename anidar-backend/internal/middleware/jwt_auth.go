@@ -3,11 +3,33 @@ package middleware
 import (
 	"errors"
 	"strings"
+	"sync"
+	"time"
 
+	"anidar-backend/internal/cache"
 	"anidar-backend/pkg/utils"
 
 	"github.com/gin-gonic/gin"
 )
+
+var (
+	sessionStoreMu sync.RWMutex
+	defaultSession *cache.SessionStore
+)
+
+// SetDefaultSessionStore registers the Redis/in-memory session store for JWT revocation checks.
+func SetDefaultSessionStore(store *cache.SessionStore) {
+	sessionStoreMu.Lock()
+	defaultSession = store
+	sessionStoreMu.Unlock()
+}
+
+func getDefaultSessionStore() *cache.SessionStore {
+	sessionStoreMu.RLock()
+	s := defaultSession
+	sessionStoreMu.RUnlock()
+	return s
+}
 
 const (
 	CtxUserID            = "userID"
@@ -46,6 +68,17 @@ func JWTAuth(secretKey string) gin.HandlerFunc {
 			RecordSecurityEvent(c, "JWT_TAMPER", "high", "Invalid JWT token type: "+claims.TokenType, true)
 			utils.JSONUnauthorized(c, "Token yang diberikan bukan access token yang sah")
 			return
+		}
+
+		if store := getDefaultSessionStore(); store != nil {
+			var issuedAt time.Time
+			if claims.IssuedAt != nil {
+				issuedAt = claims.IssuedAt.Time
+			}
+			if store.IsTokenRevoked(c.Request.Context(), claims.UserID.String(), tokenString, issuedAt) {
+				utils.JSONUnauthorized(c, "Sesi Anda telah berakhir atau dicabut. Silakan login kembali.")
+				return
+			}
 		}
 
 		// Inject verified claims into Gin Context for downstream handlers and guards

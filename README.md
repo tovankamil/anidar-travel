@@ -45,7 +45,10 @@ A Shariah-compliant Umroh Travel & Agency FinTech Ecosystem built with **Go (Gin
 - **Production Observability, Idempotency & Security**:
   - **OpenAPI 3.0.3 / Swagger UI** at `/docs` and `/openapi.json`, plus **Prometheus Metrics** at `/metrics`.
   - **HTTP `Idempotency-Key` Middleware** (`24h` replay cache + `409 Conflict` concurrent guard) on financial mutations, **Per-IP Rate Limiting** on auth endpoints, **Structured JSON Logging** (`log/slog` + `X-Request-ID`), and **HTTP Security Headers**.
-  - **Bilingual UI (`EN` / `ID`)** across portal, navigation, and core pages, paired with **React.lazy** route-based code splitting.
+  - **Trilingual UI (`ID` / `EN` / `AR` العربية + RTL) & IP-Based Default Locale**: Automatic default language detection via `GET /api/v1/public/locale` (`ID` → Indonesian, Saudi/Arab/Madinah → Arabic RTL `dir="rtl"`, others → English), plus segmented `LanguageSwitcher` on Login, Register, and Dashboard.
+  - **Anidar Haji & Umroh RAG Chatbot + WhatsApp Handoff (`POST /api/v1/public/chat`)**: Powered by **Gemini `gemini-2.5-flash`** and an **isolated RAG knowledge catalog (Redis Cache + Business KB)** with **zero direct connection to the transactional PostgreSQL database** and strict **read-only / anti-mutation guard**. Answers live package prices, remaining seats, and 5-Pos Ujroh, shows a loading animation while searching, and redirects out-of-scope queries to official **WhatsApp CS (`0822-9230-1999`)**.
+  - **Redis User Session & Token Revocation (`internal/cache/redis_session.go`)**: Stores active login sessions in Redis (`anidar:session:*`), revokes tokens on `POST /api/v1/auth/logout`, and enforces revocation in `JWTAuth` middleware (with automatic in-memory fallback if Redis is unavailable locally).
+  - **React.lazy** route-based code splitting and full-width tabbed **WAF Events / Blocked IPs Manager** in `/admin/it`.
 
 ---
 
@@ -122,7 +125,7 @@ Anidar Travel uses a cohesive **Anidar Warm Cream** design system tailored for r
 ├── .github/workflows/
 │   └── deploy.yml                  # CI (Go + Vitest) & automated VPS deployment
 ├── anidar-backend/
-│   ├── cmd/api/                    # Main server & 13 Go integration/security test files
+│   ├── cmd/api/                    # Main server & 14 Go integration/security test files
 │   ├── db/
 │   │   ├── migrations/             # SQL up/down migrations (000001 - 000007)
 │   │   └── seeds/                  # Initial & 5-level hierarchy seed scripts
@@ -159,7 +162,7 @@ Anidar Travel uses a cohesive **Anidar Warm Cream** design system tailored for r
 
 | Layer | Technologies |
 | :--- | :--- |
-| **Backend** | Go 1.22, Gin Web Framework, GORM, PostgreSQL 16 (`pgcrypto`), JWT, HMAC-SHA512 Webhooks |
+| **Backend** | Go 1.26, Gin Web Framework, GORM, PostgreSQL 16 (`pgcrypto`), Redis 7 (`go-redis/v9`), Gemini 2.5 Flash (Isolated RAG), JWT, HMAC-SHA512 Webhooks |
 | **Frontend** | React 19, TypeScript, Vite 6, Tailwind CSS v4, Zustand, Axios, Framer Motion, jsPDF, Lucide Icons, Vite PWA |
 | **Testing** | Go `testing` + `httptest`, Vitest 3, React Testing Library, `@testing-library/jest-dom` |
 | **CI/CD & Infra** | GitHub Actions, Trivy Security Scanner, Nginx Reverse Proxy (HTTP/2 + Gzip), `systemd`, Docker Multi-Stage, AlmaLinux / Linux |
@@ -196,6 +199,8 @@ SQL migrations are located in `anidar-backend/db/migrations/`:
 - `security_pentest_test.go` — RBAC boundary checks, JWT tampering, and SQL/payload validation.
 - `shop_test.go` — E-commerce checkout and logistics shipping updates.
 - `umroh_package_test.go` — Package listing, seat locking (`FOR UPDATE`), and wallet/savings deduction.
+- `chatbot_test.go` — Isolated RAG chatbot (package prices & remaining seats), strict read-only DB mutation guard, WhatsApp handoff (`6282292301999`), and Redis session `/auth/logout` token revocation.
+- `internal/cache/redis_session_test.go` — Redis session lifecycle, single-token & user-wide revocation, and RAG catalog cache tests.
 - `internal/middleware/idempotency_test.go`, `internal/middleware/waf_test.go` & `pkg/utils/geoip_test.go` — HTTP `Idempotency-Key` replay/concurrency guard, WAF SQLi/XSS/brute-force/privilege-escalation/JWT-tamper detection, and GeoIP resolver cache tests.
 
 Run backend tests:
@@ -205,8 +210,10 @@ go test ./...
 ```
 
 ### Frontend Test Suites (`anidar-frontend/src/__tests__/`)
-44 automated tests across 10 suites:
-- `AdminITPage.test.tsx` — Telemetry KPIs, DDoS banner, IP block/unblock, Activity Log, and DB CRUD explorer.
+50 automated tests across 12 suites:
+- `AdminITPage.test.tsx` — Telemetry KPIs, DDoS banner, GeoIP & ISP display, Mitra offender suspension, full-width WAF/Blocked-IP tabs, Activity Log, and DB CRUD explorer.
+- `AnidarChatbot.test.tsx` — Haji & Umrah RAG answers, loading indicator animation, and WhatsApp (`082292301999`) handoff link.
+- `LangAndGeoLocale.test.tsx` — IP-based default locale detection (`id`, `ar` RTL, `en`), manual override persistence, and Arabic UI rendering.
 - `CommissionHistory.test.tsx` — 5-Pos Zero-Deficit rules, Admin DP bonus modal, and Agent personal bonus history.
 - `PassportOcrAndFraud.test.tsx` — MRZ parser UI and Super Admin fraud monitor unblock controls.
 - `ProfilePage.test.tsx` — Profile & bank update form, password validation, and `PUT /auth/password` submission.
@@ -230,7 +237,7 @@ npm run build
   - **Prometheus Metrics** at `/metrics` (`anidar_http_requests_total`, `anidar_http_errors_total`, `anidar_db_open_connections`, `anidar_uptime_seconds`), restricted to loopback (`127.0.0.1`) or `admin_it` / `super_admin` JWT.
   - **Content-Security-Policy (CSP)** and baseline HTTP security headers (`X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy`).
   - **Structured JSON Logging** via `log/slog` with `X-Request-ID` correlation, HTTP security headers, and per-IP rate limiting on `/auth/login` and `/auth/register`.
-- **Bilingual UI (`EN` / `ID`)**: Instant language toggle on the portal and top navigation bar.
+- **Trilingual UI (`ID` / `EN` / `AR` العربية + RTL)**: Automatic IP-based default language detection + instant language switcher on login, register, and portal header.
 
 ---
 

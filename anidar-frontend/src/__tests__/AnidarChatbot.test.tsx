@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { AnidarChatbot } from '../components/AnidarChatbot';
+import { api } from '../lib/api';
 import { useLangStore } from '../store/langStore';
 
 vi.mock('../lib/api', async (importOriginal) => {
@@ -13,6 +14,8 @@ vi.mock('../lib/api', async (importOriginal) => {
     },
   };
 });
+
+const mockedApi = vi.mocked(api, true);
 
 describe('AnidarChatbot Widget & WhatsApp Handoff', () => {
   beforeEach(() => {
@@ -49,5 +52,38 @@ describe('AnidarChatbot Widget & WhatsApp Handoff', () => {
     const href = waLink.getAttribute('href') ?? '';
     expect(href).toContain('https://wa.me/6282292301999?text=');
     expect(href).toContain(encodeURIComponent(outOfScopeQuery));
+  });
+
+  it('shows animated loading indicator while waiting for RAG response and hides it after reply', async () => {
+    let resolvePost!: (value: unknown) => void;
+    mockedApi.post.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          resolvePost = resolve;
+        }) as ReturnType<typeof mockedApi.post>
+    );
+
+    render(<AnidarChatbot />);
+    fireEvent.click(screen.getByRole('button', { name: 'Asisten Anidar Haji & Umroh' }));
+
+    const input = screen.getByPlaceholderText('Tulis pertanyaan Haji / Umroh...');
+    fireEvent.change(input, { target: { value: 'Berapa sisa kursi VIP Ramadhan?' } });
+    fireEvent.submit(input.closest('form')!);
+
+    expect(await screen.findByTestId('chatbot-loading-indicator')).toBeInTheDocument();
+    expect(screen.getByText('Mencari jawaban...')).toBeInTheDocument();
+
+    resolvePost({
+      data: {
+        success: true,
+        data: {
+          reply: 'Paket Umroh VIP Ramadhan tersedia 30/30 kursi dengan harga Rp 45.000.000.',
+          redirect_whatsapp: false,
+        },
+      },
+    });
+
+    expect(await screen.findByText(/30\/30 kursi/i)).toBeInTheDocument();
+    expect(screen.queryByTestId('chatbot-loading-indicator')).not.toBeInTheDocument();
   });
 });

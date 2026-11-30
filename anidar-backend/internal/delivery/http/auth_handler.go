@@ -4,7 +4,9 @@ import (
 	"errors"
 	"net/http"
 	"strings"
+	"time"
 
+	"anidar-backend/internal/cache"
 	"anidar-backend/internal/domain"
 	"anidar-backend/internal/middleware"
 	"anidar-backend/internal/repository/postgres"
@@ -16,12 +18,18 @@ import (
 )
 
 type AuthHandler struct {
-	authService service.AuthService
+	authService  service.AuthService
+	sessionStore *cache.SessionStore
 }
 
 // NewAuthHandler instantiates a new AuthHandler
 func NewAuthHandler(authService service.AuthService) *AuthHandler {
 	return &AuthHandler{authService: authService}
+}
+
+// SetSessionStore attaches a Redis/in-memory session store to AuthHandler.
+func (h *AuthHandler) SetSessionStore(store *cache.SessionStore) {
+	h.sessionStore = store
 }
 
 // Register handles agent self-registration
@@ -88,7 +96,32 @@ func (h *AuthHandler) Login(c *gin.Context) {
 		return
 	}
 
+	if h.sessionStore != nil && res != nil && res.AccessToken != "" {
+		_ = h.sessionStore.SetUserSession(
+			c.Request.Context(),
+			res.User.ID.String(),
+			res.User.Role,
+			res.AccessToken,
+			c.ClientIP(),
+			c.GetHeader("User-Agent"),
+			24*time.Hour,
+		)
+	}
+
 	utils.JSONSuccess(c, http.StatusOK, "Berhasil masuk ke dalam sistem Anidar Travel", res)
+}
+
+// Logout revokes the caller's active JWT session in Redis.
+// POST /api/v1/auth/logout
+func (h *AuthHandler) Logout(c *gin.Context) {
+	authHeader := c.GetHeader("Authorization")
+	tokenString := strings.TrimSpace(strings.TrimPrefix(authHeader, "Bearer "))
+	if userIDVal, exists := c.Get(middleware.CtxUserID); exists {
+		if uid, ok := userIDVal.(uuid.UUID); ok && h.sessionStore != nil && tokenString != "" {
+			_ = h.sessionStore.RevokeToken(c.Request.Context(), uid.String(), tokenString, 24*time.Hour)
+		}
+	}
+	utils.JSONSuccess(c, http.StatusOK, "Berhasil keluar dan mencabut sesi Redis", nil)
 }
 
 // Refresh handles renewing access tokens using a refresh token

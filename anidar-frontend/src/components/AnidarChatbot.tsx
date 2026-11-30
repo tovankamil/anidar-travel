@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { MessageCircle, X, Send, Sparkles, ExternalLink } from 'lucide-react';
+import { MessageCircle, X, Send, Sparkles, ExternalLink, Loader2 } from 'lucide-react';
 import { api } from '../lib/api';
 import { pickLocale, useLangStore, type AppLocale } from '../store/langStore';
 
@@ -380,7 +380,7 @@ export const AnidarChatbot: React.FC = () => {
                       : 'border border-[#E4DEC9] bg-white text-[#2A261E]'
                   }`}
                 >
-                  <p>{msg.text}</p>
+                  <p className="whitespace-pre-line">{msg.text}</p>
                   {msg.whatsappUrl && (
                     <a
                       href={msg.whatsappUrl}
@@ -402,6 +402,28 @@ export const AnidarChatbot: React.FC = () => {
                 </div>
               </div>
             ))}
+            {isSending && (
+              <div
+                data-testid="chatbot-loading-indicator"
+                className="flex flex-col items-start"
+              >
+                <div className="inline-flex items-center gap-2 rounded-2xl border border-[#E4DEC9] bg-white px-3.5 py-2.5 text-[#6F685A]">
+                  <span className="flex items-center gap-1" aria-hidden="true">
+                    <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-[#D9A404] [animation-delay:-0.3s]" />
+                    <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-[#D9A404] [animation-delay:-0.15s]" />
+                    <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-[#D9A404]" />
+                  </span>
+                  <span className="text-[11px] font-medium">
+                    {pickLocale(
+                      locale,
+                      'Mencari jawaban...',
+                      'Searching answer...',
+                      'جاري البحث عن الإجابة...'
+                    )}
+                  </span>
+                </div>
+              </div>
+            )}
             <div ref={listEndRef} />
           </div>
 
@@ -441,10 +463,15 @@ export const AnidarChatbot: React.FC = () => {
             />
             <button
               type="submit"
+              disabled={isSending}
               aria-label={pickLocale(locale, 'Kirim pesan', 'Send message', 'إرسال الرسالة')}
-              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#2A261E] text-[#FDE896] transition hover:opacity-90"
+              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#2A261E] text-[#FDE896] transition hover:opacity-90 disabled:opacity-60"
             >
-              <Send className="h-3.5 w-3.5 rtl:rotate-180" />
+              {isSending ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              ) : (
+                <Send className="h-3.5 w-3.5 rtl:rotate-180" />
+              )}
             </button>
           </form>
         </div>

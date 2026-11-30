@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"anidar-backend/internal/cache"
 	"anidar-backend/internal/config"
 	"anidar-backend/internal/database"
 	httpDelivery "anidar-backend/internal/delivery/http"
@@ -80,6 +81,14 @@ func setupTestEngineWithDB(t *testing.T) (*gin.Engine, *config.Config, *gorm.DB)
 	umrohPackageHandler := httpDelivery.NewUmrohPackageHandler(umrohPackageService)
 	adminITHandler := httpDelivery.NewAdminITHandler(adminITService)
 
+	sessionStore := cache.NewInMemorySessionStore()
+	middleware.SetDefaultSessionStore(sessionStore)
+	authHandler.SetSessionStore(sessionStore)
+	t.Cleanup(func() {
+		_ = sessionStore.Close()
+		middleware.SetDefaultSessionStore(nil)
+	})
+
 	router := gin.New()
 	router.Use(middleware.Recovery())
 	router.Use(middleware.CORS())
@@ -93,7 +102,7 @@ func setupTestEngineWithDB(t *testing.T) (*gin.Engine, *config.Config, *gorm.DB)
 		})
 		// Public Locale Detection (No JWT required)
 		apiV1.GET("/public/locale", adminITHandler.GetPublicLocale)
-		chatHandler := httpDelivery.NewChatHandler()
+		chatHandler := httpDelivery.NewChatHandler(sessionStore)
 		apiV1.POST("/public/chat", chatHandler.PublicChat)
 		apiV1.POST("/public/chatbot", chatHandler.PublicChat)
 		// Public Webhook
@@ -113,6 +122,7 @@ func setupTestEngineWithDB(t *testing.T) (*gin.Engine, *config.Config, *gorm.DB)
 			protected.GET("/auth/me", authHandler.GetMe)
 			protected.PUT("/auth/profile", authHandler.UpdateProfile)
 			protected.PUT("/auth/password", authHandler.ChangePassword)
+			protected.POST("/auth/logout", authHandler.Logout)
 			protected.GET("/rbac/my-menus", adminITHandler.GetMyMenus)
 
 			agentGroup := protected.Group("/agents")

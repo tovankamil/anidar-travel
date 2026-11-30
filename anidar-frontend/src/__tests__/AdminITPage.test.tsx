@@ -216,8 +216,9 @@ describe('AdminITPage', () => {
       });
     });
 
-    // Unblock IP from Blocked IPs Manager
-    const unblockBtn = screen.getByRole('button', { name: /Buka Blokir/i });
+    // Switch to Blocked IPs Manager sub-tab and unblock IP
+    fireEvent.click(screen.getByRole('button', { name: /Manajer IP Diblokir/i }));
+    const unblockBtn = await screen.findByRole('button', { name: /Buka Blokir/i });
     fireEvent.click(unblockBtn);
 
     await waitFor(() => {

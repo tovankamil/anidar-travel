@@ -11,6 +11,7 @@ import (
 	"syscall"
 	"time"
 
+	"anidar-backend/internal/cache"
 	"anidar-backend/internal/config"
 	"anidar-backend/internal/database"
 	httpDelivery "anidar-backend/internal/delivery/http"
@@ -91,8 +92,13 @@ func main() {
 	umrohPackageService := service.NewUmrohPackageService(umrohPackageRepo, dbInstance.DB)
 	adminITService := service.NewAdminITService(dbInstance.DB)
 
-	// 5. Initialize Delivery HTTP Handlers
+	// 5. Initialize Redis Session Store & Delivery HTTP Handlers
+	sessionStore := cache.NewSessionStore(cfg.Redis.Addr, cfg.Redis.Password, cfg.Redis.DB)
+	defer sessionStore.Close()
+	middleware.SetDefaultSessionStore(sessionStore)
+
 	authHandler := httpDelivery.NewAuthHandler(authService)
+	authHandler.SetSessionStore(sessionStore)
 	agentHandler := httpDelivery.NewAgentHandler(agentService)
 	adminHandler := httpDelivery.NewAdminHandler(agentService)
 	transactionHandler := httpDelivery.NewTransactionHandler(commissionService)
@@ -184,7 +190,7 @@ func main() {
 
 		// Public Locale Detection (No JWT required)
 		apiV1.GET("/public/locale", adminITHandler.GetPublicLocale)
-		chatHandler := httpDelivery.NewChatHandler()
+		chatHandler := httpDelivery.NewChatHandler(sessionStore)
 		apiV1.POST("/public/chat", chatHandler.PublicChat)
 		apiV1.POST("/public/chatbot", chatHandler.PublicChat)
 
@@ -207,10 +213,11 @@ func main() {
 		protected := apiV1.Group("")
 		protected.Use(middleware.JWTAuth(cfg.JWT.Secret))
 		{
-			// Current user profile
+			// Current user profile & Redis session logout
 			protected.GET("/auth/me", authHandler.GetMe)
 			protected.PUT("/auth/profile", authHandler.UpdateProfile)
 			protected.PUT("/auth/password", authHandler.ChangePassword)
+			protected.POST("/auth/logout", authHandler.Logout)
 
 			// Dynamic RBAC menu permissions for authenticated user
 			protected.GET("/rbac/my-menus", adminITHandler.GetMyMenus)

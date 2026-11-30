@@ -153,6 +153,12 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   },
 
   logout: () => {
+    const token = getStoredTokens().accessToken;
+    if (token) {
+      api.post('/auth/logout').catch(() => {
+        // Best-effort Redis session revocation
+      });
+    }
     setStoredTokens(null, null);
     set({
       user: null,

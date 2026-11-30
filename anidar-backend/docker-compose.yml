@@ -25,6 +25,22 @@ services:
     networks:
       - anidar-network
 
+  redis:
+    image: redis:7-alpine
+    container_name: anidar-redis
+    restart: always
+    ports:
+      - "${REDIS_PORT:-6379}:6379"
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - anidar-network
+
 networks:
   anidar-network:
     driver: bridge
@@ -32,3 +48,5 @@ networks:
 volumes:
   postgres_data:
     name: anidar_postgres_data
+  redis_data:
+    name: anidar_redis_data

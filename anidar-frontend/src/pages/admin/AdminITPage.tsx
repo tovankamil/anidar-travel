@@ -114,6 +114,7 @@ export const AdminITPage: React.FC = () => {
   const isAdminIT = user?.role === 'admin_it';
 
   const [activeTab, setActiveTab] = useState<AdminITTab>('telemetry');
+  const [wafSubTab, setWafSubTab] = useState<'events' | 'blocked'>('events');
   const [error, setError] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
 
@@ -1033,25 +1034,54 @@ export const AdminITPage: React.FC = () => {
             </div>
           </section>
 
-          {/* WAF Events Log & Blocked IPs Manager */}
-          <div className="grid grid-cols-1 gap-6 xl:grid-cols-3">
-            {/* WAF Events Log */}
-            <section className="veylix-card p-6 xl:col-span-2">
-              <h2 className="text-base font-extrabold text-[#2A261E]">
-                {pickLocale(locale, 'Log Kejadian WAF', 'WAF Events Log', 'سجل أحداث جدار الحماية (WAF)')}
-              </h2>
+          {/* WAF Events Log & Blocked IPs Manager (Full-Width Tabs) */}
+          <section className="veylix-card p-6">
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#E4DEC9] pb-4">
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setWafSubTab('events')}
+                  className={`inline-flex items-center gap-2 rounded-full px-4 py-2 text-xs font-bold transition-colors ${
+                    wafSubTab === 'events'
+                      ? 'bg-[#2A261E] text-[#FDE896]'
+                      : 'border border-[#E4DEC9] bg-white text-[#5A5346] hover:bg-[#EAE4D6]/60'
+                  }`}
+                >
+                  <ShieldAlert className="h-3.5 w-3.5" />
+                  <span>
+                    {pickLocale(locale, 'Log Kejadian WAF', 'WAF Events Log', 'سجل أحداث جدار الحماية (WAF)')} ({wafEvents.length})
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setWafSubTab('blocked')}
+                  className={`inline-flex items-center gap-2 rounded-full px-4 py-2 text-xs font-bold transition-colors ${
+                    wafSubTab === 'blocked'
+                      ? 'bg-[#2A261E] text-[#FDE896]'
+                      : 'border border-[#E4DEC9] bg-white text-[#5A5346] hover:bg-[#EAE4D6]/60'
+                  }`}
+                >
+                  <Ban className="h-3.5 w-3.5" />
+                  <span>
+                    {pickLocale(locale, 'Manajer IP Diblokir', 'Blocked IPs Manager', 'إدارة عناوين IP المحظورة')} ({blockedIps.length})
+                  </span>
+                </button>
+              </div>
+            </div>
+
+            {wafSubTab === 'events' ? (
               <div className="mt-4 overflow-x-auto">
-                <table className="w-full text-left text-xs">
+                <table className="w-full min-w-[920px] text-left text-xs">
                   <thead>
                     <tr className="border-b border-[#E4DEC9] text-[#6F685A]">
-                      <th className="pb-3 font-semibold">{pickLocale(locale, 'Waktu', 'Time', 'الوقت')}</th>
-                      <th className="pb-3 font-semibold">{pickLocale(locale, 'IP Address', 'IP Address', 'عنوان IP')}</th>
-                      <th className="pb-3 font-semibold">{pickLocale(locale, 'Aktor / Mitra', 'Actor / Mitra', 'الفاعل / الشريك')}</th>
-                      <th className="pb-3 font-semibold">{pickLocale(locale, 'Lokasi', 'Location', 'الموقع')}</th>
-                      <th className="pb-3 font-semibold">{pickLocale(locale, 'Tipe Serangan', 'Attack Type', 'نوع الهجوم')}</th>
-                      <th className="pb-3 font-semibold">{pickLocale(locale, 'Severity', 'Severity', 'الخطورة')}</th>
-                      <th className="pb-3 font-semibold">{pickLocale(locale, 'Path', 'Path', 'المسار')}</th>
-                      <th className="pb-3 text-end font-semibold">{pickLocale(locale, 'Aksi', 'Action', 'الإجراء')}</th>
+                      <th className="px-3 pb-3 font-semibold whitespace-nowrap">{pickLocale(locale, 'Waktu', 'Time', 'الوقت')}</th>
+                      <th className="px-3 pb-3 font-semibold whitespace-nowrap">{pickLocale(locale, 'IP Address', 'IP Address', 'عنوان IP')}</th>
+                      <th className="px-3 pb-3 font-semibold">{pickLocale(locale, 'Aktor / Mitra', 'Actor / Mitra', 'الفاعل / الشريك')}</th>
+                      <th className="px-3 pb-3 font-semibold">{pickLocale(locale, 'Lokasi', 'Location', 'الموقع')}</th>
+                      <th className="px-3 pb-3 font-semibold whitespace-nowrap">{pickLocale(locale, 'Tipe Serangan', 'Attack Type', 'نوع الهجوم')}</th>
+                      <th className="px-3 pb-3 font-semibold">{pickLocale(locale, 'Severity', 'Severity', 'الخطورة')}</th>
+                      <th className="px-3 pb-3 font-semibold">{pickLocale(locale, 'Path', 'Path', 'المسار')}</th>
+                      <th className="px-3 pb-3 text-end font-semibold">{pickLocale(locale, 'Aksi', 'Action', 'الإجراء')}</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-[#E4DEC9]/60">
@@ -1069,11 +1099,11 @@ export const AdminITPage: React.FC = () => {
                         const userSuspended = ev.user_id ? Boolean(suspendedUserIds[ev.user_id]) : false;
                         return (
                           <tr key={ev.id}>
-                            <td className="py-3 text-[#6F685A]">{formatDateTime(ev.created_at)}</td>
-                            <td className="py-3 font-mono font-semibold text-[#2A261E]">
+                            <td className="px-3 py-3 whitespace-nowrap text-[#6F685A]">{formatDateTime(ev.created_at)}</td>
+                            <td className="px-3 py-3 whitespace-nowrap font-mono font-semibold text-[#2A261E]">
                               {ev.ip_address}
                             </td>
-                            <td className="py-3">
+                            <td className="px-3 py-3">
                               <div className="flex flex-wrap items-center gap-1.5">
                                 <span className="font-semibold text-[#2A261E]">
                                   {ev.username?.trim() || 'Anonymous'}
@@ -1085,7 +1115,7 @@ export const AdminITPage: React.FC = () => {
                                 )}
                               </div>
                             </td>
-                            <td className="py-3">
+                            <td className="px-3 py-3">
                               <div className="flex flex-wrap items-center gap-1.5 text-[#2A261E]">
                                 {ev.country_code && (
                                   <PastelBadge tone="ice">{ev.country_code}</PastelBadge>
@@ -1093,21 +1123,21 @@ export const AdminITPage: React.FC = () => {
                                 <span>{locationStr}</span>
                               </div>
                             </td>
-                            <td className="py-3">
+                            <td className="px-3 py-3 whitespace-nowrap">
                               <PastelBadge tone={getThreatTone(threatLabel)}>
                                 <span className="font-mono">{threatLabel}</span>
                               </PastelBadge>
                             </td>
-                            <td className="py-3">
+                            <td className="px-3 py-3 whitespace-nowrap">
                               <PastelBadge tone={getSeverityTone(ev.severity ?? 'low')}>
                                 {ev.severity ?? 'low'}
                               </PastelBadge>
                             </td>
-                            <td className="py-3 font-mono text-[#5A5346]">
+                            <td className="px-3 py-3 font-mono text-[#5A5346]">
                               {ev.method ? `${ev.method} ` : ''}
                               {ev.path}
                             </td>
-                            <td className="py-3 text-right">
+                            <td className="px-3 py-3 text-right">
                               <div className="flex flex-wrap items-center justify-end gap-1.5">
                                 {!ipBlocked && (
                                   <button
@@ -1153,78 +1183,76 @@ export const AdminITPage: React.FC = () => {
                   </tbody>
                 </table>
               </div>
-            </section>
-
-            {/* Blocked IPs Manager */}
-            <section className="veylix-card p-6">
-              <h2 className="text-base font-extrabold text-[#2A261E]">
-                {isEn ? 'Blocked IPs Manager' : 'Manajer IP Diblokir'}
-              </h2>
-
-              <form
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  handleBlockIp(blockIpInput, blockReasonInput);
-                }}
-                className="mt-4 space-y-2.5"
-              >
-                <input
-                  type="text"
-                  value={blockIpInput}
-                  onChange={(e) => setBlockIpInput(e.target.value)}
-                  placeholder={isEn ? 'IP Address (e.g. 103.10.20.30)' : 'Alamat IP (cth. 103.10.20.30)'}
-                  required
-                  className="w-full rounded-xl border border-[#E4DEC9] bg-white px-3 py-2 text-xs font-mono text-[#2A261E] focus:border-[#D9A404] focus:outline-none"
-                />
-                <input
-                  type="text"
-                  value={blockReasonInput}
-                  onChange={(e) => setBlockReasonInput(e.target.value)}
-                  placeholder={isEn ? 'Reason (e.g. DDoS Flood)' : 'Alasan (cth. DDoS Flood)'}
-                  className="w-full rounded-xl border border-[#E4DEC9] bg-white px-3 py-2 text-xs text-[#2A261E] focus:border-[#D9A404] focus:outline-none"
-                />
-                <button
-                  type="submit"
-                  disabled={!blockIpInput.trim() || blockingIp !== null}
-                  className="flex w-full items-center justify-center gap-1.5 rounded-full bg-[#2A261E] px-4 py-2 text-xs font-bold text-[#FDE896] hover:bg-[#3d372c] disabled:opacity-50"
+            ) : (
+              <div className="mt-5 grid grid-cols-1 gap-6 lg:grid-cols-3">
+                <form
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    handleBlockIp(blockIpInput, blockReasonInput);
+                  }}
+                  className="space-y-2.5 rounded-2xl border border-[#E4DEC9] bg-[#FBF9F4] p-4"
                 >
-                  <Ban className="h-3.5 w-3.5" />
-                  <span>{isEn ? 'Block IP Manually' : 'Blokir IP Manual'}</span>
-                </button>
-              </form>
+                  <h3 className="text-xs font-extrabold text-[#2A261E]">
+                    {isEn ? 'Manual IP Block' : 'Blokir IP Manual'}
+                  </h3>
+                  <input
+                    type="text"
+                    value={blockIpInput}
+                    onChange={(e) => setBlockIpInput(e.target.value)}
+                    placeholder={isEn ? 'IP Address (e.g. 103.10.20.30)' : 'Alamat IP (cth. 103.10.20.30)'}
+                    required
+                    className="w-full rounded-xl border border-[#E4DEC9] bg-white px-3 py-2 text-xs font-mono text-[#2A261E] focus:border-[#D9A404] focus:outline-none"
+                  />
+                  <input
+                    type="text"
+                    value={blockReasonInput}
+                    onChange={(e) => setBlockReasonInput(e.target.value)}
+                    placeholder={isEn ? 'Reason (e.g. DDoS Flood)' : 'Alasan (cth. DDoS Flood)'}
+                    className="w-full rounded-xl border border-[#E4DEC9] bg-white px-3 py-2 text-xs text-[#2A261E] focus:border-[#D9A404] focus:outline-none"
+                  />
+                  <button
+                    type="submit"
+                    disabled={!blockIpInput.trim() || blockingIp !== null}
+                    className="flex w-full items-center justify-center gap-1.5 rounded-full bg-[#2A261E] px-4 py-2 text-xs font-bold text-[#FDE896] hover:bg-[#3d372c] disabled:opacity-50"
+                  >
+                    <Ban className="h-3.5 w-3.5" />
+                    <span>{isEn ? 'Block IP Manually' : 'Blokir IP Manual'}</span>
+                  </button>
+                </form>
 
-              <div className="mt-5 space-y-2.5">
-                {blockedIps.length === 0 ? (
-                  <p className="py-4 text-center text-xs text-[#6F685A]">
-                    {isEn ? 'No blocked IPs.' : 'Tidak ada IP yang diblokir.'}
-                  </p>
-                ) : (
-                  blockedIps.map((b) => (
-                    <div
-                      key={b.ip_address}
-                      className="flex items-center justify-between gap-2 rounded-2xl border border-[#E4DEC9] bg-white p-3"
-                    >
-                      <div className="min-w-0">
-                        <p className="truncate font-mono text-xs font-bold text-[#2A261E]">
-                          {b.ip_address}
-                        </p>
-                        <p className="truncate text-[11px] text-[#6F685A]">{b.reason}</p>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => handleUnblockIp(b.ip_address)}
-                        disabled={unblockingIp === b.ip_address}
-                        className="inline-flex shrink-0 items-center gap-1 rounded-full border border-[#BCEAD3] bg-[#DFF5EA] px-3 py-1 text-[11px] font-bold text-[#0F6B46] hover:bg-[#c9eedc] disabled:opacity-50"
+                <div className="space-y-2.5 lg:col-span-2">
+                  {blockedIps.length === 0 ? (
+                    <p className="py-8 text-center text-xs text-[#6F685A]">
+                      {isEn ? 'No blocked IPs.' : 'Tidak ada IP yang diblokir.'}
+                    </p>
+                  ) : (
+                    blockedIps.map((b) => (
+                      <div
+                        key={b.ip_address}
+                        className="flex items-center justify-between gap-2 rounded-2xl border border-[#E4DEC9] bg-white p-3.5"
                       >
-                        <Unlock className="h-3 w-3" />
-                        <span>{isEn ? 'Unblock' : 'Buka Blokir'}</span>
-                      </button>
-                    </div>
-                  ))
-                )}
+                        <div className="min-w-0">
+                          <p className="truncate font-mono text-xs font-bold text-[#2A261E]">
+                            {b.ip_address}
+                          </p>
+                          <p className="truncate text-[11px] text-[#6F685A]">{b.reason}</p>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => handleUnblockIp(b.ip_address)}
+                          disabled={unblockingIp === b.ip_address}
+                          className="inline-flex shrink-0 items-center gap-1 rounded-full border border-[#BCEAD3] bg-[#DFF5EA] px-3 py-1 text-[11px] font-bold text-[#0F6B46] hover:bg-[#c9eedc] disabled:opacity-50"
+                        >
+                          <Unlock className="h-3 w-3" />
+                          <span>{isEn ? 'Unblock' : 'Buka Blokir'}</span>
+                        </button>
+                      </div>
+                    ))
+                  )}
+                </div>
               </div>
-            </section>
-          </div>
+            )}
+          </section>
         </div>
       )}
 
