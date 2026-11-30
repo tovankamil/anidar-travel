@@ -6,12 +6,26 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"log"
+	"sort"
 	"strings"
 	"sync"
 	"time"
 
 	"github.com/redis/go-redis/v9"
 )
+
+// OnlineUserSession represents a currently active/online user or Mitra tracked in Redis.
+type OnlineUserSession struct {
+	UserID     string    `json:"user_id"`
+	Name       string    `json:"name"`
+	Email      string    `json:"email"`
+	Role       string    `json:"role"`
+	IPAddress  string    `json:"ip_address"`
+	Country    string    `json:"country,omitempty"`
+	City       string    `json:"city,omitempty"`
+	LastPath   string    `json:"last_path"`
+	LastSeenAt time.Time `json:"last_seen_at"`
+}
 
 // UserSession represents an active authenticated user session stored in Redis (or fallback memory).
 type UserSession struct {
@@ -237,4 +251,106 @@ func (s *SessionStore) GetRAGCatalog(ctx context.Context) (string, bool) {
 		return "", false
 	}
 	return s.getRaw(ctx, "anidar:rag:catalog")
+}
+
+func onlinePresenceKey(userID string) string {
+	return "anidar:online:" + userID
+}
+
+// TouchOnlinePresence records or refreshes a user's/Mitra's live online status with a 5-minute sliding TTL.
+func (s *SessionStore) TouchOnlinePresence(ctx context.Context, p OnlineUserSession, ttl time.Duration) error {
+	if s == nil || p.UserID == "" {
+		return nil
+	}
+	if ttl <= 0 {
+		ttl = 5 * time.Minute
+	}
+	if p.LastSeenAt.IsZero() {
+		p.LastSeenAt = time.Now().UTC()
+	}
+
+	// Preserve Name/Email if already stored from login when middleware only knows userID/role
+	if p.Name == "" || p.Email == "" {
+		if existingStr, ok := s.getRaw(ctx, onlinePresenceKey(p.UserID)); ok {
+			var existing OnlineUserSession
+			if err := json.Unmarshal([]byte(existingStr), &existing); err == nil {
+				if p.Name == "" {
+					p.Name = existing.Name
+				}
+				if p.Email == "" {
+					p.Email = existing.Email
+				}
+			}
+		}
+	}
+
+	b, err := json.Marshal(p)
+	if err != nil {
+		return err
+	}
+	return s.setRaw(ctx, onlinePresenceKey(p.UserID), string(b), ttl)
+}
+
+// RemoveOnlinePresence removes a user's online indicator on explicit logout.
+func (s *SessionStore) RemoveOnlinePresence(ctx context.Context, userID string) error {
+	if s == nil || userID == "" {
+		return nil
+	}
+	return s.delRaw(ctx, onlinePresenceKey(userID))
+}
+
+// ListOnlineUsers returns all currently online users/Mitra sorted by most recently active.
+func (s *SessionStore) ListOnlineUsers(ctx context.Context, roleFilter string) []OnlineUserSession {
+	if s == nil {
+		return nil
+	}
+	roleFilter = strings.TrimSpace(strings.ToLower(roleFilter))
+	var results []OnlineUserSession
+
+	if s.IsRedisActive() {
+		var cursor uint64
+		for {
+			keys, nextCursor, err := s.client.Scan(ctx, cursor, "anidar:online:*", 100).Result()
+			if err != nil {
+				break
+			}
+			for _, k := range keys {
+				if val, err := s.client.Get(ctx, k).Result(); err == nil {
+					var item OnlineUserSession
+					if json.Unmarshal([]byte(val), &item) == nil {
+						if roleFilter == "" || strings.ToLower(item.Role) == roleFilter {
+							results = append(results, item)
+						}
+					}
+				}
+			}
+			cursor = nextCursor
+			if cursor == 0 {
+				break
+			}
+		}
+	} else {
+		now := time.Now()
+		s.mu.RLock()
+		for k, entry := range s.memStore {
+			if !strings.HasPrefix(k, "anidar:online:") {
+				continue
+			}
+			if !entry.expiresAt.IsZero() && now.After(entry.expiresAt) {
+				continue
+			}
+			var item OnlineUserSession
+			if json.Unmarshal([]byte(entry.value), &item) == nil {
+				if roleFilter == "" || strings.ToLower(item.Role) == roleFilter {
+					results = append(results, item)
+				}
+			}
+		}
+		s.mu.RUnlock()
+	}
+
+	sort.Slice(results, func(i, j int) bool {
+		return results[i].LastSeenAt.After(results[j].LastSeenAt)
+	})
+	return results
 }

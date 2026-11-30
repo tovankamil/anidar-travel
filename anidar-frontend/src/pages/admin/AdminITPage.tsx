@@ -23,6 +23,7 @@ import {
   ShieldCheck,
   Trash2,
   Unlock,
+  Users,
   UserX,
   X,
 } from 'lucide-react';
@@ -36,6 +37,7 @@ import type {
   ApiEnvelope,
   BlockedIP,
   DBTableRowsResponse,
+  OnlineUsersResponse,
   RBACMatrixResponse,
   ServerTelemetry,
   WafEvent,
@@ -128,6 +130,7 @@ export const AdminITPage: React.FC = () => {
   const [telemetry, setTelemetry] = useState<ServerTelemetry | null>(null);
   const [wafEvents, setWafEvents] = useState<WafEvent[]>([]);
   const [blockedIps, setBlockedIps] = useState<BlockedIP[]>([]);
+  const [onlineUsers, setOnlineUsers] = useState<OnlineUsersResponse | null>(null);
   const [telemetryLoading, setTelemetryLoading] = useState(false);
   const [autoRefresh, setAutoRefresh] = useState(true);
   const [blockIpInput, setBlockIpInput] = useState('');
@@ -161,14 +164,18 @@ export const AdminITPage: React.FC = () => {
   const loadTelemetryAndWaf = useCallback(async () => {
     setTelemetryLoading(true);
     try {
-      const [telRes, wafRes, blockedRes] = await Promise.all([
+      const [telRes, wafRes, blockedRes, onlineRes] = await Promise.all([
         api.get<ApiEnvelope<ServerTelemetry>>('/admin/it/telemetry'),
         api.get<ApiEnvelope<WafEvent[] | { items: WafEvent[] }>>('/admin/it/waf/events'),
         api.get<ApiEnvelope<BlockedIP[] | { items: BlockedIP[] }>>('/admin/it/waf/blocked-ips'),
+        api
+          .get<ApiEnvelope<OnlineUsersResponse>>('/admin/online-users')
+          .catch(() => ({ data: { data: null } })),
       ]);
       if (telRes.data.data) setTelemetry(telRes.data.data);
       setWafEvents(unwrapList(wafRes.data.data));
       setBlockedIps(unwrapList(blockedRes.data.data));
+      if (onlineRes.data?.data) setOnlineUsers(onlineRes.data.data);
       setError(null);
     } catch (err) {
       setError(
@@ -868,6 +875,97 @@ export const AdminITPage: React.FC = () => {
               </p>
             </div>
           </div>
+
+          {/* Online Mitra & Users (Live Redis Presence) */}
+          <section className="veylix-card p-6">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex items-center gap-2.5">
+                <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#DFF5EA] text-[#0F6B46]">
+                  <Users className="h-4 w-4" />
+                </div>
+                <div>
+                  <h2 className="text-base font-extrabold text-[#2A261E]">
+                    {pickLocale(
+                      locale,
+                      'Mitra & User Sedang Online (Live)',
+                      'Online Partners & Users (Live)',
+                      'الشركاء والمستخدمون المتصلون الآن'
+                    )}
+                  </h2>
+                  <p className="text-xs text-[#6F685A]">
+                    {pickLocale(
+                      locale,
+                      'Sesi aktif dari Redis / cache TTL 5 menit terakhir.',
+                      'Active sessions tracked in Redis / 5-minute sliding TTL.',
+                      'الجلسات النشطة المتتبعة في Redis خلال آخر 5 دقائق.'
+                    )}
+                  </p>
+                </div>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <PastelBadge tone="mint">
+                  {onlineUsers?.mitra_online ?? 0} {isEn ? 'Online Partners' : 'Mitra Online'}
+                </PastelBadge>
+                <PastelBadge tone="ice">
+                  {onlineUsers?.total_online ?? 0} {isEn ? 'Total Active' : 'Total Aktif'}
+                </PastelBadge>
+              </div>
+            </div>
+
+            {!Array.isArray(onlineUsers?.users) || onlineUsers.users.length === 0 ? (
+              <p className="mt-4 text-xs text-[#6F685A]">
+                {isEn
+                  ? 'No active user sessions recorded in the last 5 minutes.'
+                  : 'Belum ada sesi user aktif dalam 5 menit terakhir.'}
+              </p>
+            ) : (
+              <div className="mt-4 overflow-x-auto">
+                <table className="w-full text-left text-xs">
+                  <thead>
+                    <tr className="border-b border-[#E4DEC9] text-[#6F685A]">
+                      <th className="py-2 pr-3 font-semibold">{isEn ? 'Name / Email' : 'Nama / Email'}</th>
+                      <th className="py-2 pr-3 font-semibold">Role</th>
+                      <th className="py-2 pr-3 font-semibold">IP & {isEn ? 'Location' : 'Lokasi'}</th>
+                      <th className="py-2 pr-3 font-semibold">{isEn ? 'Last Endpoint' : 'Endpoint Terakhir'}</th>
+                      <th className="py-2 font-semibold">{isEn ? 'Last Seen' : 'Aktivitas Terakhir'}</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[#F3EFE4]">
+                    {onlineUsers.users.map((u) => (
+                      <tr key={u.user_id} className="hover:bg-[#FAF7EE]">
+                        <td className="py-2.5 pr-3">
+                          <div className="flex items-center gap-2">
+                            <span className="h-2 w-2 shrink-0 rounded-full bg-[#16A34A]" />
+                            <div>
+                              <p className="font-bold text-[#2A261E]">{u.name || '-'}</p>
+                              <p className="text-[11px] text-[#6F685A]">{u.email || u.user_id}</p>
+                            </div>
+                          </div>
+                        </td>
+                        <td className="py-2.5 pr-3">
+                          <PastelBadge tone={u.role === 'agent' || u.role === 'member' ? 'mint' : 'lavender'}>
+                            {u.role}
+                          </PastelBadge>
+                        </td>
+                        <td className="py-2.5 pr-3 font-mono text-[11px] text-[#4E483C]">
+                          <div>{u.ip_address || '-'}</div>
+                          {(u.city || u.country) && (
+                            <div className="font-sans text-[10px] text-[#6F685A]">
+                              {formatGeoLocation({ city: u.city, country: u.country })}
+                            </div>
+                          )}
+                        </td>
+                        <td className="py-2.5 pr-3 font-mono text-[11px] text-[#4E483C]">
+                          {u.last_path || '-'}
+                        </td>
+                        <td className="py-2.5 text-[#6F685A]">{formatDateTime(u.last_seen_at)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </section>
 
           {/* Traffic & Blocked Requests Bar Chart */}
           <section className="veylix-card p-6">

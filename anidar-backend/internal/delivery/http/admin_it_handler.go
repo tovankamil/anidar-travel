@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"strconv"
 
+	"anidar-backend/internal/cache"
 	"anidar-backend/internal/domain"
 	"anidar-backend/internal/middleware"
 	"anidar-backend/internal/service"
@@ -15,12 +16,49 @@ import (
 )
 
 type AdminITHandler struct {
-	svc service.AdminITService
+	svc          service.AdminITService
+	sessionStore *cache.SessionStore
 }
 
 // NewAdminITHandler instantiates a new AdminITHandler.
 func NewAdminITHandler(svc service.AdminITService) *AdminITHandler {
 	return &AdminITHandler{svc: svc}
+}
+
+// SetSessionStore attaches the Redis/in-memory session store for online user tracking.
+func (h *AdminITHandler) SetSessionStore(store *cache.SessionStore) {
+	h.sessionStore = store
+}
+
+// GetOnlineUsers returns currently online users/Mitra tracked via Redis/SessionStore.
+// GET /api/v1/admin/online-users (RBAC: admin_it, super_admin)
+func (h *AdminITHandler) GetOnlineUsers(c *gin.Context) {
+	roleFilter := c.Query("role")
+	var users []cache.OnlineUserSession
+	if h.sessionStore != nil {
+		users = h.sessionStore.ListOnlineUsers(c.Request.Context(), roleFilter)
+	}
+	if users == nil {
+		users = []cache.OnlineUserSession{}
+	}
+
+	mitraOnline := 0
+	for i := range users {
+		if users[i].Role == domain.RoleAgent || users[i].Role == domain.RoleJamaah {
+			mitraOnline++
+		}
+		if users[i].Country == "" && users[i].IPAddress != "" {
+			geo := h.svc.ResolveClientGeo(users[i].IPAddress)
+			users[i].Country = geo.Country
+			users[i].City = geo.City
+		}
+	}
+
+	utils.JSONSuccess(c, http.StatusOK, "Daftar mitra & user online berhasil dimuat", gin.H{
+		"total_online": len(users),
+		"mitra_online": mitraOnline,
+		"users":        users,
+	})
 }
 
 // GetPublicLocale detects the client's geolocation and returns the default UI locale.

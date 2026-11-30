@@ -106,6 +106,19 @@ func (h *AuthHandler) Login(c *gin.Context) {
 			c.GetHeader("User-Agent"),
 			24*time.Hour,
 		)
+		_ = h.sessionStore.TouchOnlinePresence(
+			c.Request.Context(),
+			cache.OnlineUserSession{
+				UserID:     res.User.ID.String(),
+				Name:       res.User.Name,
+				Email:      res.User.Email,
+				Role:       res.User.Role,
+				IPAddress:  c.ClientIP(),
+				LastPath:   "/api/v1/auth/login",
+				LastSeenAt: time.Now().UTC(),
+			},
+			5*time.Minute,
+		)
 	}
 
 	utils.JSONSuccess(c, http.StatusOK, "Berhasil masuk ke dalam sistem Anidar Travel", res)
@@ -117,8 +130,11 @@ func (h *AuthHandler) Logout(c *gin.Context) {
 	authHeader := c.GetHeader("Authorization")
 	tokenString := strings.TrimSpace(strings.TrimPrefix(authHeader, "Bearer "))
 	if userIDVal, exists := c.Get(middleware.CtxUserID); exists {
-		if uid, ok := userIDVal.(uuid.UUID); ok && h.sessionStore != nil && tokenString != "" {
-			_ = h.sessionStore.RevokeToken(c.Request.Context(), uid.String(), tokenString, 24*time.Hour)
+		if uid, ok := userIDVal.(uuid.UUID); ok && h.sessionStore != nil {
+			if tokenString != "" {
+				_ = h.sessionStore.RevokeToken(c.Request.Context(), uid.String(), tokenString, 24*time.Hour)
+			}
+			_ = h.sessionStore.RemoveOnlinePresence(c.Request.Context(), uid.String())
 		}
 	}
 	utils.JSONSuccess(c, http.StatusOK, "Berhasil keluar dan mencabut sesi Redis", nil)

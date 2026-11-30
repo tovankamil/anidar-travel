@@ -19,6 +19,8 @@ import {
   ChevronRight,
   Award,
   Clock,
+  RefreshCw,
+  Users,
 } from 'lucide-react';
 import { api } from '../../lib/api';
 import { useAuthStore } from '../../store/authStore';
@@ -32,6 +34,7 @@ import type {
   AgentDashboardData,
   ApiEnvelope,
   DPBonusHistoryItem,
+  OnlineUsersResponse,
 } from '../../types/api';
 
 const WorldTimeBanner: React.FC<{ locale: AppLocale }> = ({ locale }) => {
@@ -181,6 +184,7 @@ const FIVE_POS_RULES = [
 export const OverviewPage: React.FC = () => {
   const { user, agent } = useAuthStore();
   const locale = useLangStore((s) => s.locale);
+  const isEn = locale === 'en';
   const [dashboard, setDashboard] = useState<AgentDashboardData | null>(null);
   const [copied, setCopied] = useState(false);
 
@@ -197,9 +201,29 @@ export const OverviewPage: React.FC = () => {
   const [agentLoading, setAgentLoading] = useState(false);
   const [agentPage, setAgentPage] = useState(1);
 
+  // Super Admin Online Mitra State
+  const [onlineUsers, setOnlineUsers] = useState<OnlineUsersResponse | null>(null);
+  const [onlineLoading, setOnlineLoading] = useState(false);
+
   const isAdminView = user?.role === 'super_admin' || user?.role === 'finance';
+  const isSuperAdmin = user?.role === 'super_admin';
   const isAdminIt = user?.role === 'admin_it';
   const PAGE_LIMIT = 10;
+
+  const fetchOnlineUsers = useCallback(async () => {
+    if (!isSuperAdmin) return;
+    setOnlineLoading(true);
+    try {
+      const res = await api.get<ApiEnvelope<OnlineUsersResponse>>('/admin/online-users');
+      if (res.data?.data) {
+        setOnlineUsers(res.data.data);
+      }
+    } catch {
+      // Keep graceful empty state
+    } finally {
+      setOnlineLoading(false);
+    }
+  }, [isSuperAdmin]);
 
   const fetchAdminHistory = useCallback(async (page: number, search: string) => {
     setAdminLoading(true);
@@ -256,6 +280,12 @@ export const OverviewPage: React.FC = () => {
       fetchAgentHistory(agentPage);
     }
   }, [isAdminView, isAdminIt, adminPage, searchQuery, agentPage, fetchAdminHistory, fetchAgentHistory]);
+
+  useEffect(() => {
+    if (isSuperAdmin) {
+      fetchOnlineUsers();
+    }
+  }, [isSuperAdmin, fetchOnlineUsers]);
 
   const referralCode = dashboard?.referral_code ?? agent?.referral_code ?? 'ANIDAR-NEW';
   const walletBalance = dashboard?.wallet_balance ?? agent?.wallet_balance ?? 0;
@@ -386,6 +416,108 @@ export const OverviewPage: React.FC = () => {
             </Link>
           </div>
         </section>
+
+        {/* Super Admin: Online Mitra & Users (Live) */}
+        {isSuperAdmin && (
+          <section className="veylix-card p-6">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex items-center gap-2.5">
+                <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#DFF5EA] text-[#0F6B46]">
+                  <Users className="h-4 w-4" />
+                </div>
+                <div>
+                  <h2 className="text-base font-bold text-[#2A261E]">
+                    {pickLocale(
+                      locale,
+                      'Mitra Sedang Online (Live)',
+                      'Online Partners (Live)',
+                      'الشركاء المتصلون الآن'
+                    )}
+                  </h2>
+                  <p className="text-xs text-[#6F685A]">
+                    {pickLocale(
+                      locale,
+                      'Daftar Mitra & user yang aktif dalam 5 menit terakhir.',
+                      'Partners & users active within the last 5 minutes.',
+                      'قائمة الشركاء والمستخدمين النشطين خلال آخر 5 دقائق.'
+                    )}
+                  </p>
+                </div>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <PastelBadge tone="mint">
+                  {onlineUsers?.mitra_online ?? 0} {isEn ? 'Online Partners' : 'Mitra Online'}
+                </PastelBadge>
+                <PastelBadge tone="ice">
+                  {onlineUsers?.total_online ?? 0} {isEn ? 'Total Active' : 'Total Aktif'}
+                </PastelBadge>
+                <button
+                  type="button"
+                  onClick={fetchOnlineUsers}
+                  disabled={onlineLoading}
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-[#E4DEC9] bg-white px-3 py-1.5 text-xs font-semibold text-[#2A261E] hover:bg-[#FAF7EE] disabled:opacity-50"
+                >
+                  <RefreshCw className={`h-3.5 w-3.5 ${onlineLoading ? 'animate-spin' : ''}`} />
+                  <span>{isEn ? 'Refresh' : 'Muat Ulang'}</span>
+                </button>
+              </div>
+            </div>
+
+            {!Array.isArray(onlineUsers?.users) || onlineUsers.users.length === 0 ? (
+              <p className="mt-4 text-xs text-[#6F685A]">
+                {isEn
+                  ? 'No active user sessions recorded in the last 5 minutes.'
+                  : 'Belum ada sesi aktif dalam 5 menit terakhir.'}
+              </p>
+            ) : (
+              <div className="mt-4 overflow-x-auto">
+                <table className="w-full text-left text-xs">
+                  <thead>
+                    <tr className="border-b border-[#E4DEC9] text-[#6F685A]">
+                      <th className="py-2 pr-3 font-semibold">{isEn ? 'Name / Email' : 'Nama / Email'}</th>
+                      <th className="py-2 pr-3 font-semibold">Role</th>
+                      <th className="py-2 pr-3 font-semibold">IP & {isEn ? 'Location' : 'Lokasi'}</th>
+                      <th className="py-2 pr-3 font-semibold">{isEn ? 'Last Endpoint' : 'Endpoint Terakhir'}</th>
+                      <th className="py-2 font-semibold">{isEn ? 'Last Seen' : 'Terakhir Aktif'}</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[#F3EFE4]">
+                    {onlineUsers.users.map((u) => (
+                      <tr key={u.user_id} className="hover:bg-[#FAF7EE]">
+                        <td className="py-2.5 pr-3">
+                          <div className="flex items-center gap-2">
+                            <span className="h-2 w-2 shrink-0 rounded-full bg-[#16A34A]" />
+                            <div>
+                              <p className="font-bold text-[#2A261E]">{u.name || '-'}</p>
+                              <p className="text-[11px] text-[#6F685A]">{u.email || u.user_id}</p>
+                            </div>
+                          </div>
+                        </td>
+                        <td className="py-2.5 pr-3">
+                          <PastelBadge tone={u.role === 'agent' || u.role === 'member' ? 'mint' : 'lavender'}>
+                            {u.role}
+                          </PastelBadge>
+                        </td>
+                        <td className="py-2.5 pr-3 font-mono text-[11px] text-[#4E483C]">
+                          <div>{u.ip_address || '-'}</div>
+                          {(u.city || u.country) && (
+                            <div className="font-sans text-[10px] text-[#6F685A]">
+                              {[u.city, u.country].filter(Boolean).join(', ')}
+                            </div>
+                          )}
+                        </td>
+                        <td className="py-2.5 pr-3 font-mono text-[11px] text-[#4E483C]">
+                          {u.last_path || '-'}
+                        </td>
+                        <td className="py-2.5 text-[#6F685A]">{formatDateTime(u.last_seen_at)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </section>
+        )}
 
         {/* Pipeline DP -> Verif -> Auto-Split -> Koper */}
         <section className="veylix-card p-6">

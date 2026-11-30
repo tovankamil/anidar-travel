@@ -7,6 +7,10 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
+
+	"anidar-backend/pkg/utils"
+	"github.com/google/uuid"
 )
 
 func TestPublicChatbotEndpoint_HajiUmrohAndWhatsAppRedirect(t *testing.T) {
@@ -151,5 +155,55 @@ func TestRedisSession_LogoutRevokesAccessToken(t *testing.T) {
 	router.ServeHTTP(wMe2, reqMe2)
 	if wMe2.Code != http.StatusUnauthorized {
 		t.Fatalf("expected 401 on /auth/me after logout revocation, got %d", wMe2.Code)
+	}
+}
+
+func TestOnlineUsersEndpoint_AdminITAndSuperAdmin(t *testing.T) {
+	router, cfg := setupTestEngine(t)
+
+	// 1. Login as Mitra (agent) so they become online in SessionStore
+	loginBody, _ := json.Marshal(map[string]string{
+		"identifier": "pusat@anidartravel.com",
+		"password":   "Bismillah2026!",
+	})
+	reqLogin := httptest.NewRequest(http.MethodPost, "/api/v1/auth/login", bytes.NewReader(loginBody))
+	reqLogin.Header.Set("Content-Type", "application/json")
+	wLogin := httptest.NewRecorder()
+	router.ServeHTTP(wLogin, reqLogin)
+	if wLogin.Code != http.StatusOK {
+		t.Fatalf("expected 200 on mitra login, got %d", wLogin.Code)
+	}
+	var loginResp struct {
+		Data struct {
+			AccessToken string `json:"access_token"`
+		} `json:"data"`
+	}
+	_ = json.Unmarshal(wLogin.Body.Bytes(), &loginResp)
+
+	// 2. Mitra cannot access /api/v1/admin/online-users -> 403
+	reqAgent := httptest.NewRequest(http.MethodGet, "/api/v1/admin/online-users", nil)
+	reqAgent.Header.Set("Authorization", "Bearer "+loginResp.Data.AccessToken)
+	wAgent := httptest.NewRecorder()
+	router.ServeHTTP(wAgent, reqAgent)
+	if wAgent.Code != http.StatusForbidden {
+		t.Fatalf("expected 403 for agent on /admin/online-users, got %d", wAgent.Code)
+	}
+
+	// 3. admin_it and super_admin can access /api/v1/admin/online-users -> 200
+	for _, role := range []string{"admin_it", "super_admin"} {
+		pair, err := utils.GenerateTokenPair(uuid.New(), nil, role, false, cfg.JWT.Secret, time.Hour, 24*time.Hour)
+		if err != nil {
+			t.Fatalf("failed token for %s: %v", role, err)
+		}
+		req := httptest.NewRequest(http.MethodGet, "/api/v1/admin/online-users", nil)
+		req.Header.Set("Authorization", "Bearer "+pair.AccessToken)
+		w := httptest.NewRecorder()
+		router.ServeHTTP(w, req)
+		if w.Code != http.StatusOK {
+			t.Fatalf("expected 200 for %s on /admin/online-users, got %d (%s)", role, w.Code, w.Body.String())
+		}
+		if !strings.Contains(w.Body.String(), "pusat@anidartravel.com") {
+			t.Fatalf("expected online mitra pusat@anidartravel.com in response for %s, got: %s", role, w.Body.String())
+		}
 	}
 }

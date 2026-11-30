@@ -677,3 +677,21 @@ export interface RBACMatrixResponse {
   menus: RBACMenuDefinition[];
   permissions: Record<string, Record<string, boolean>>;
 }
+
+export interface OnlineUserSession {
+  user_id: string;
+  name: string;
+  email: string;
+  role: string;
+  ip_address: string;
+  country?: string;
+  city?: string;
+  last_path: string;
+  last_seen_at: string;
+}
+
+export interface OnlineUsersResponse {
+  total_online: number;
+  mitra_online: number;
+  users: OnlineUserSession[];
+}

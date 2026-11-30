@@ -59,3 +59,42 @@ func TestSessionStore_RAGCatalogCache(t *testing.T) {
 		t.Fatalf("unexpected RAG catalog cache value: ok=%v val=%s", ok, val)
 	}
 }
+
+func TestSessionStore_OnlinePresence(t *testing.T) {
+	ctx := context.Background()
+	store := NewInMemorySessionStore()
+
+	_ = store.TouchOnlinePresence(ctx, OnlineUserSession{
+		UserID:     "u-mitra-1",
+		Name:       "Budi Syiar",
+		Email:      "budi@anidar.id",
+		Role:       "agent",
+		IPAddress:  "103.121.17.24",
+		LastPath:   "/api/v1/agents/dashboard",
+		LastSeenAt: time.Now().UTC(),
+	}, 5*time.Minute)
+
+	_ = store.TouchOnlinePresence(ctx, OnlineUserSession{
+		UserID:     "u-admin-1",
+		Name:       "Admin IT",
+		Email:      "it@anidar.id",
+		Role:       "admin_it",
+		IPAddress:  "127.0.0.1",
+		LastPath:   "/api/v1/admin/it/telemetry",
+		LastSeenAt: time.Now().UTC().Add(-1 * time.Minute),
+	}, 5*time.Minute)
+
+	all := store.ListOnlineUsers(ctx, "")
+	if len(all) != 2 {
+		t.Fatalf("expected 2 online users, got %d", len(all))
+	}
+	mitraOnly := store.ListOnlineUsers(ctx, "agent")
+	if len(mitraOnly) != 1 || mitraOnly[0].Email != "budi@anidar.id" {
+		t.Fatalf("expected 1 online agent budi@anidar.id, got %+v", mitraOnly)
+	}
+
+	_ = store.RemoveOnlinePresence(ctx, "u-mitra-1")
+	if got := store.ListOnlineUsers(ctx, "agent"); len(got) != 0 {
+		t.Fatalf("expected 0 online agents after logout removal, got %d", len(got))
+	}
+}

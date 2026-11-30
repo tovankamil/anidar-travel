@@ -109,6 +109,7 @@ func main() {
 	shopHandler := httpDelivery.NewShopHandler(shopService)
 	umrohPackageHandler := httpDelivery.NewUmrohPackageHandler(umrohPackageService)
 	adminITHandler := httpDelivery.NewAdminITHandler(adminITService)
+	adminITHandler.SetSessionStore(sessionStore)
 
 	// 6. Setup Gin Router
 	if cfg.Server.Env == "production" {
@@ -221,6 +222,9 @@ func main() {
 
 			// Dynamic RBAC menu permissions for authenticated user
 			protected.GET("/rbac/my-menus", adminITHandler.GetMyMenus)
+
+			// Live Online Mitra & User Presence (admin_it & super_admin)
+			protected.GET("/admin/online-users", middleware.RequireRoles("admin_it", "super_admin"), adminITHandler.GetOnlineUsers)
 
 			// Agent Routes (Protected for agent & super_admin)
 			agentGroup := protected.Group("/agents")

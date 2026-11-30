@@ -79,6 +79,13 @@ func JWTAuth(secretKey string) gin.HandlerFunc {
 				utils.JSONUnauthorized(c, "Sesi Anda telah berakhir atau dicabut. Silakan login kembali.")
 				return
 			}
+			_ = store.TouchOnlinePresence(c.Request.Context(), cache.OnlineUserSession{
+				UserID:     claims.UserID.String(),
+				Role:       claims.Role,
+				IPAddress:  c.ClientIP(),
+				LastPath:   c.Request.URL.Path,
+				LastSeenAt: time.Now().UTC(),
+			}, 5*time.Minute)
 		}
 
 		// Inject verified claims into Gin Context for downstream handlers and guards
