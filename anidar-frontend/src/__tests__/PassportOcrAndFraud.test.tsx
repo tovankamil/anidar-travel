@@ -189,4 +189,54 @@ describe('AI OCR Paspor (MRZ) & Fraud Control Monitor', () => {
 
     expect(await screen.findByText('Resolved')).toBeInTheDocument();
   });
+
+  it('renders backend FraudLog shape (is_blocked & nik without status field) without crashing', async () => {
+    useAuthStore.setState({
+      user: {
+        id: 'u-admin',
+        name: 'Super Admin',
+        email: 'admin@anidar.id',
+        phone: '081111111111',
+        role: 'super_admin',
+        is_active: true,
+        created_at: '2026-01-01T00:00:00Z',
+      },
+    });
+
+    mockedApi.get.mockResolvedValue({
+      data: {
+        success: true,
+        data: {
+          items: [
+            {
+              id: 'fraud-be-1',
+              device_fingerprint: 'fp-backend-live-01',
+              ip_address: '103.121.17.24',
+              nik: '3201010101010001',
+              event_type: 'device_limit_exceeded',
+              risk_score: 88,
+              is_blocked: true,
+              reason: 'Melebihi batas perangkat',
+              created_at: '2026-11-30T00:10:00Z',
+            },
+          ],
+          count: 1,
+        },
+      },
+    });
+
+    render(
+      <MemoryRouter initialEntries={['/admin/fraud']}>
+        <Routes>
+          <Route element={<ProtectedRoute allowedRoles={['super_admin']} />}>
+            <Route path="/admin/fraud" element={<FraudMonitorPage />} />
+          </Route>
+        </Routes>
+      </MemoryRouter>
+    );
+
+    expect(await screen.findByText('fp-backend-live-01')).toBeInTheDocument();
+    expect(screen.getByText('3201010101010001')).toBeInTheDocument();
+    expect(screen.getByText('Blocked')).toBeInTheDocument();
+  });
 });

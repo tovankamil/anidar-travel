@@ -20,13 +20,13 @@ import {
   ShoppingBag,
   Truck,
   Plane,
-  Globe,
   UserCog,
   Download,
   ServerCog,
 } from 'lucide-react';
 import { useAuthStore } from '../store/authStore';
-import { useLangStore } from '../store/langStore';
+import { pickLocale, useLangStore } from '../store/langStore';
+import { LanguageSwitcher } from '../components/LanguageSwitcher';
 import { KabahBadge, RankBadge } from '../components/VeylixBadges';
 import { formatIDR, ROLE_LABELS } from '../lib/format';
 import type { UserRole } from '../types/api';
@@ -36,8 +36,10 @@ interface NavItem {
   to: string;
   label: string;
   labelEn: string;
+  labelAr: string;
   shortLabel: string;
   shortLabelEn: string;
+  shortLabelAr: string;
   icon: React.FC<{ className?: string }>;
   roles?: UserRole[];
   hidden?: boolean;
@@ -52,14 +54,25 @@ const ROLE_LABELS_EN: Record<string, string> = {
   jamaah: 'Umrah Pilgrim',
 };
 
+const ROLE_LABELS_AR: Record<string, string> = {
+  super_admin: 'المشرف العام',
+  admin_it: 'مسؤول تقنية المعلومات والأمن',
+  finance: 'المالية الشرعية',
+  logistics: 'اللوجستيات والأمتعة',
+  agent: 'شريك شرعي',
+  jamaah: 'معتمر',
+};
+
 const NAV_ITEMS: NavItem[] = [
   {
     menuKey: 'dashboard',
     to: '/dashboard',
     label: 'Ringkasan',
     labelEn: 'Overview',
+    labelAr: 'نظرة عامة',
     shortLabel: 'Beranda',
     shortLabelEn: 'Home',
+    shortLabelAr: 'الرئيسية',
     icon: LayoutDashboard,
   },
   {
@@ -67,8 +80,10 @@ const NAV_ITEMS: NavItem[] = [
     to: '/packages',
     label: 'Paket Umroh',
     labelEn: 'Umrah Packages',
+    labelAr: 'باقات العمرة',
     shortLabel: 'Paket',
     shortLabelEn: 'Packages',
+    shortLabelAr: 'الباقات',
     icon: Plane,
     roles: ['agent', 'jamaah'],
   },
@@ -77,8 +92,10 @@ const NAV_ITEMS: NavItem[] = [
     to: '/payment',
     label: 'Pembayaran DP',
     labelEn: 'DP Payment',
+    labelAr: 'دفع العربون',
     shortLabel: 'Bayar DP',
     shortLabelEn: 'Pay DP',
+    shortLabelAr: 'الدفع',
     icon: CreditCard,
     roles: ['agent', 'jamaah'],
   },
@@ -87,8 +104,10 @@ const NAV_ITEMS: NavItem[] = [
     to: '/disbursement',
     label: 'Pencairan & Tabungan',
     labelEn: 'Disbursement & Savings',
+    labelAr: 'الصرف والادخار',
     shortLabel: 'Dompet',
     shortLabelEn: 'Wallet',
+    shortLabelAr: 'المحفظة',
     icon: Wallet,
     roles: ['agent', 'jamaah'],
   },
@@ -97,8 +116,10 @@ const NAV_ITEMS: NavItem[] = [
     to: '/voice-doa',
     label: "Voice Doa Ka'bah",
     labelEn: "Ka'bah Voice Dua",
+    labelAr: 'أدعية الكعبة الصوتية',
     shortLabel: 'Voice Doa',
     shortLabelEn: 'Voice Dua',
+    shortLabelAr: 'الأدعية',
     icon: Volume2,
     roles: ['agent', 'jamaah'],
   },
@@ -107,8 +128,10 @@ const NAV_ITEMS: NavItem[] = [
     to: '/passport-ocr',
     label: 'AI OCR Paspor',
     labelEn: 'AI Passport OCR',
+    labelAr: 'مسح الجواز بالذكاء الاصطناعي',
     shortLabel: 'Paspor',
     shortLabelEn: 'Passport',
+    shortLabelAr: 'الجواز',
     icon: ScanLine,
     hidden: true,
   },
@@ -117,8 +140,10 @@ const NAV_ITEMS: NavItem[] = [
     to: '/shop',
     label: 'Toko Ibadah',
     labelEn: 'Worship Shop',
+    labelAr: 'متجر العبادة',
     shortLabel: 'Toko',
     shortLabelEn: 'Shop',
+    shortLabelAr: 'المتجر',
     icon: ShoppingBag,
     roles: ['agent', 'jamaah'],
   },
@@ -127,8 +152,10 @@ const NAV_ITEMS: NavItem[] = [
     to: '/profile',
     label: 'Profil & Keamanan',
     labelEn: 'Profile & Security',
+    labelAr: 'الملف الشخصي والأمان',
     shortLabel: 'Profil',
     shortLabelEn: 'Profile',
+    shortLabelAr: 'حسابي',
     icon: UserCog,
   },
   {
@@ -136,8 +163,10 @@ const NAV_ITEMS: NavItem[] = [
     to: '/admin/finance',
     label: 'Approval Finance',
     labelEn: 'Finance Approval',
+    labelAr: 'اعتماد المالية',
     shortLabel: 'Finance',
     shortLabelEn: 'Finance',
+    shortLabelAr: 'المالية',
     icon: CheckSquare,
     roles: ['super_admin', 'finance'],
   },
@@ -146,8 +175,10 @@ const NAV_ITEMS: NavItem[] = [
     to: '/admin/logistics',
     label: 'Logistik Pengiriman',
     labelEn: 'Shipping Logistics',
+    labelAr: 'لوجستيات الشحن',
     shortLabel: 'Logistik',
     shortLabelEn: 'Logistics',
+    shortLabelAr: 'اللوجستيات',
     icon: Truck,
     roles: ['logistics', 'super_admin'],
   },
@@ -156,8 +187,10 @@ const NAV_ITEMS: NavItem[] = [
     to: '/admin/genealogy',
     label: 'Genealogi & Ka\'bah',
     labelEn: 'Genealogy & Ka\'bah',
+    labelAr: 'شجرة الشركاء والكعبة',
     shortLabel: 'Jaringan',
     shortLabelEn: 'Network',
+    shortLabelAr: 'الشبكة',
     icon: GitFork,
     roles: ['super_admin'],
   },
@@ -166,8 +199,10 @@ const NAV_ITEMS: NavItem[] = [
     to: '/admin/fraud',
     label: 'Fraud Control',
     labelEn: 'Fraud Control',
+    labelAr: 'مراقبة الاحتيال',
     shortLabel: 'Fraud',
     shortLabelEn: 'Fraud',
+    shortLabelAr: 'الاحتيال',
     icon: ShieldAlert,
     roles: ['super_admin'],
   },
@@ -176,8 +211,10 @@ const NAV_ITEMS: NavItem[] = [
     to: '/admin/it',
     label: 'IT, WAF & Database',
     labelEn: 'IT, WAF & Database',
+    labelAr: 'تقنية المعلومات وجدار الحماية',
     shortLabel: 'IT & WAF',
     shortLabelEn: 'IT & WAF',
+    shortLabelAr: 'تقنية',
     icon: ServerCog,
     roles: ['admin_it', 'super_admin'],
   },
@@ -186,8 +223,10 @@ const NAV_ITEMS: NavItem[] = [
     to: '/admin/notifications',
     label: 'Log Notifikasi',
     labelEn: 'Notification Logs',
+    labelAr: 'سجل الإشعارات',
     shortLabel: 'Log WA',
     shortLabelEn: 'WA Logs',
+    shortLabelAr: 'الإشعارات',
     icon: Bell,
     roles: ['super_admin', 'finance'],
   },
@@ -200,7 +239,7 @@ interface BeforeInstallPromptEvent extends Event {
 
 export const VeylixLayout: React.FC = () => {
   const { user, agent, allowedMenus, logout } = useAuthStore();
-  const { locale, toggleLocale } = useLangStore();
+  const { locale } = useLangStore();
   const navigate = useNavigate();
   const location = useLocation();
   const [drawerOpen, setDrawerOpen] = useState(false);
@@ -245,10 +284,12 @@ export const VeylixLayout: React.FC = () => {
   };
 
   const isMember = role === 'agent' || role === 'jamaah';
-  const isEn = locale === 'en';
-  const roleLabel = isEn
-    ? (ROLE_LABELS_EN[role] ?? role)
-    : (ROLE_LABELS[role] ?? role);
+  const roleLabel = pickLocale(
+    locale,
+    ROLE_LABELS[role] ?? role,
+    ROLE_LABELS_EN[role] ?? role,
+    ROLE_LABELS_AR[role] ?? role
+  );
 
   return (
     <div className="min-h-screen bg-[#EFECE3] text-[#2A261E] pb-20 lg:pb-4">
@@ -262,10 +303,10 @@ export const VeylixLayout: React.FC = () => {
             </div>
             <div>
               <div className="text-base font-extrabold tracking-tight text-[#2A261E]">
-                Anidar Travel
+                {pickLocale(locale, 'Anidar Travel', 'Anidar Travel', 'أنيدار ترافل')}
               </div>
               <div className="text-[11px] font-semibold uppercase tracking-wider text-[#6F685A]">
-                Smart Syariah Ecosystem
+                {pickLocale(locale, 'Smart Syariah Ecosystem', 'Smart Syariah Ecosystem', 'المنظومة الشرعية الذكية')}
               </div>
             </div>
           </div>
@@ -287,7 +328,7 @@ export const VeylixLayout: React.FC = () => {
                   }
                 >
                   <Icon className="h-4.5 w-4.5 shrink-0" />
-                  <span>{isEn ? item.labelEn : item.label}</span>
+                  <span>{pickLocale(locale, item.label, item.labelEn, item.labelAr)}</span>
                 </NavLink>
               );
             })}
@@ -313,7 +354,7 @@ export const VeylixLayout: React.FC = () => {
                 className="mt-2.5 flex w-full items-center justify-center gap-2 rounded-xl border border-[#E4DEC9] bg-white/80 px-3 py-2 text-xs font-semibold text-[#5A5346] hover:bg-[#FDE896]/50 hover:text-[#2A261E] transition-colors"
               >
                 <Download className="h-3.5 w-3.5" />
-                {isEn ? 'Install App (PWA)' : 'Install App (PWA)'}
+                {pickLocale(locale, 'Install App (PWA)', 'Install App (PWA)', 'تثبيت التطبيق (PWA)')}
               </button>
             )}
             <button
@@ -322,7 +363,7 @@ export const VeylixLayout: React.FC = () => {
               className="mt-2.5 flex w-full items-center justify-center gap-2 rounded-xl border border-[#E4DEC9] bg-[#EAE4D6]/60 px-3 py-2 text-xs font-semibold text-[#9E4221] hover:bg-[#FCE8DF] transition-colors"
             >
               <LogOut className="h-3.5 w-3.5" />
-              {isEn ? 'Sign Out' : 'Keluar Sesi'}
+              {pickLocale(locale, 'Keluar Sesi', 'Sign Out', 'تسجيل الخروج')}
             </button>
           </div>
         </aside>
@@ -341,13 +382,18 @@ export const VeylixLayout: React.FC = () => {
                 <Menu className="h-4.5 w-4.5" />
               </button>
               <div className="relative hidden sm:block">
-                <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#6F685A]" />
+                <Search className="pointer-events-none absolute start-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#6F685A]" />
                 <input
                   type="text"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder={isEn ? 'Search invoice, partner code, or menu...' : 'Cari invoice, kode mitra, atau menu...'}
-                  className="w-60 xl:w-80 rounded-full border border-[#E4DEC9] bg-[#EFECE3]/60 py-1.5 pl-9 pr-4 text-xs font-medium text-[#2A261E] placeholder-[#6F685A] focus:border-[#D9A404] focus:bg-white focus:outline-none"
+                  placeholder={pickLocale(
+                    locale,
+                    'Cari invoice, kode mitra, atau menu...',
+                    'Search invoice, partner code, or menu...',
+                    'ابحث عن الفاتورة أو رمز الشريك أو القائمة...'
+                  )}
+                  className="w-60 xl:w-80 rounded-full border border-[#E4DEC9] bg-[#EFECE3]/60 py-1.5 ps-9 pe-4 text-xs font-medium text-[#2A261E] placeholder-[#6F685A] focus:border-[#D9A404] focus:bg-white focus:outline-none"
                 />
               </div>
               <span className="text-sm font-extrabold text-[#2A261E] sm:hidden">
@@ -374,15 +420,7 @@ export const VeylixLayout: React.FC = () => {
                 </div>
               )}
 
-              <button
-                type="button"
-                onClick={toggleLocale}
-                title="Switch Language (ID / EN)"
-                className="inline-flex items-center gap-1 rounded-full border border-[#E4DEC9] bg-white px-2.5 py-1 text-[11px] font-bold text-[#2A261E] hover:bg-[#EAE4D6]"
-              >
-                <Globe className="h-3 w-3 text-[#8A6100]" />
-                <span>{locale.toUpperCase()}</span>
-              </button>
+              <LanguageSwitcher compact />
 
               <NavLink
                 to="/profile"
@@ -458,7 +496,7 @@ export const VeylixLayout: React.FC = () => {
                     }
                   >
                     <Icon className="h-4.5 w-4.5" />
-                    <span>{isEn ? item.labelEn : item.label}</span>
+                    <span>{pickLocale(locale, item.label, item.labelEn, item.labelAr)}</span>
                   </NavLink>
                 );
               })}
@@ -471,7 +509,7 @@ export const VeylixLayout: React.FC = () => {
                 className="mt-3 flex items-center justify-center gap-2 rounded-2xl border border-[#E4DEC9] bg-white/80 px-4 py-2.5 text-xs font-semibold text-[#5A5346]"
               >
                 <Download className="h-4 w-4" />
-                {isEn ? 'Install App (PWA)' : 'Install App (PWA)'}
+                {pickLocale(locale, 'Install App (PWA)', 'Install App (PWA)', 'تثبيت التطبيق (PWA)')}
               </button>
             )}
 
@@ -481,7 +519,7 @@ export const VeylixLayout: React.FC = () => {
               className="mt-3 flex items-center justify-center gap-2 rounded-2xl bg-[#FCE8DF] px-4 py-3 text-sm font-bold text-[#9E4221]"
             >
               <LogOut className="h-4 w-4" />
-              {isEn ? 'Sign Out' : 'Keluar'}
+              {pickLocale(locale, 'Keluar', 'Sign Out', 'تسجيل الخروج')}
             </button>
           </div>
         </div>
@@ -505,7 +543,7 @@ export const VeylixLayout: React.FC = () => {
                 }
               >
                 <Icon className="h-4.5 w-4.5" />
-                <span>{isEn ? item.shortLabelEn : item.shortLabel}</span>
+                <span>{pickLocale(locale, item.shortLabel, item.shortLabelEn, item.shortLabelAr)}</span>
               </NavLink>
             );
           })}

@@ -49,6 +49,7 @@ type AdminITService interface {
 	GetRBACMatrix(ctx context.Context) (*domain.RBACMatrixResponse, error)
 	UpdateRBACMatrix(ctx context.Context, permissions map[string]map[string]bool, updatedBy string) (*domain.RBACMatrixResponse, error)
 	SetUserActiveStatus(ctx context.Context, userID string, active bool) (*domain.User, error)
+	ResolveClientGeo(ip string) utils.GeoLocation
 }
 
 type adminITService struct {
@@ -833,4 +834,15 @@ func (s *adminITService) SetUserActiveStatus(ctx context.Context, userID string,
 		return nil, err
 	}
 	return &user, nil
+}
+
+// ResolveClientGeo resolves a client IP using the cached GeoIP resolver first, falling back to active lookup.
+func (s *adminITService) ResolveClientGeo(ip string) utils.GeoLocation {
+	if s.geoResolver == nil {
+		return utils.GeoLocation{}
+	}
+	if geo, ok := s.geoResolver.ResolveCached(ip); ok && geo.CountryCode != "" {
+		return geo
+	}
+	return s.geoResolver.Resolve(ip)
 }

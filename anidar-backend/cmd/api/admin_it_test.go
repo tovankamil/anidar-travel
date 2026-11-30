@@ -157,3 +157,81 @@ func TestAdminIT_RBACAndEndpoints(t *testing.T) {
 		}
 	}
 }
+
+func TestPublicLocaleEndpoint(t *testing.T) {
+	router, _ := setupTestEngine(t)
+
+	tests := []struct {
+		name       string
+		headers    map[string]string
+		wantLocale string
+		wantCode   string
+		wantCity   string
+	}{
+		{
+			name: "Indonesia CF header",
+			headers: map[string]string{
+				"CF-IPCountry": "ID",
+				"CF-IPCity":    "Jakarta",
+			},
+			wantLocale: "id",
+			wantCode:   "ID",
+			wantCity:   "Jakarta",
+		},
+		{
+			name: "Saudi Arabia Madinah CF header",
+			headers: map[string]string{
+				"CF-IPCountry": "SA",
+				"CF-IPCity":    "Madinah",
+			},
+			wantLocale: "ar",
+			wantCode:   "SA",
+			wantCity:   "Madinah",
+		},
+		{
+			name: "United States CF header",
+			headers: map[string]string{
+				"CF-IPCountry": "US",
+				"CF-IPCity":    "New York",
+			},
+			wantLocale: "en",
+			wantCode:   "US",
+			wantCity:   "New York",
+		},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			req := httptest.NewRequest(http.MethodGet, "/api/v1/public/locale", nil)
+			for k, v := range tc.headers {
+				req.Header.Set(k, v)
+			}
+			w := httptest.NewRecorder()
+			router.ServeHTTP(w, req)
+
+			if w.Code != http.StatusOK {
+				t.Fatalf("expected 200 OK, got %d (%s)", w.Code, w.Body.String())
+			}
+
+			var resp struct {
+				Success bool                        `json:"success"`
+				Data    domain.PublicLocaleResponse `json:"data"`
+			}
+			if err := json.Unmarshal(w.Body.Bytes(), &resp); err != nil {
+				t.Fatalf("failed to unmarshal response: %v", err)
+			}
+			if !resp.Success {
+				t.Fatalf("expected success=true, got false")
+			}
+			if resp.Data.DefaultLocale != tc.wantLocale {
+				t.Fatalf("expected default_locale=%q, got %q", tc.wantLocale, resp.Data.DefaultLocale)
+			}
+			if resp.Data.CountryCode != tc.wantCode {
+				t.Fatalf("expected country_code=%q, got %q", tc.wantCode, resp.Data.CountryCode)
+			}
+			if resp.Data.City != tc.wantCity {
+				t.Fatalf("expected city=%q, got %q", tc.wantCity, resp.Data.City)
+			}
+		})
+	}
+}

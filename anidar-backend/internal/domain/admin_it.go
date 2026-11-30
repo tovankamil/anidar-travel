@@ -151,6 +151,16 @@ type SuspendUserRequest struct {
 	Reason string `json:"reason"`
 }
 
+// PublicLocaleResponse represents the detected client geolocation and default UI locale
+type PublicLocaleResponse struct {
+	IP            string `json:"ip"`
+	Country       string `json:"country"`
+	CountryCode   string `json:"country_code"`
+	Region        string `json:"region"`
+	City          string `json:"city"`
+	DefaultLocale string `json:"default_locale"`
+}
+
 // RoleMenuPermission represents a dynamic RBAC menu permission entry in role_menu_permissions table
 type RoleMenuPermission struct {
 	ID        uuid.UUID `gorm:"type:uuid;primaryKey;default:gen_random_uuid()" json:"id"`

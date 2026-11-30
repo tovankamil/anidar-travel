@@ -10,13 +10,13 @@ import {
 } from 'lucide-react';
 import { api, extractErrorMessage } from '../../lib/api';
 import { useAuthStore } from '../../store/authStore';
-import { useLangStore } from '../../store/langStore';
+import { pickLocale, useLangStore } from '../../store/langStore';
 
 const BANKS = ['BSI', 'BCA', 'MANDIRI', 'BRI', 'BNI'] as const;
 
 export const ProfilePage: React.FC = () => {
   const { user, agent, fetchProfile } = useAuthStore();
-  const isEn = useLangStore((s) => s.locale === 'en');
+  const locale = useLangStore((s) => s.locale);
 
   const [profileForm, setProfileForm] = useState({
     name: user?.name ?? '',
@@ -115,12 +115,15 @@ export const ProfilePage: React.FC = () => {
     <div className="space-y-6">
       <div>
         <h1 className="text-2xl font-extrabold tracking-tight text-[#2A261E]">
-          {isEn ? 'Profile & Security' : 'Profil & Keamanan'}
+          {pickLocale(locale, 'Profil & Keamanan', 'Profile & Security', 'الملف الشخصي والأمان')}
         </h1>
         <p className="mt-1 text-sm text-[#6F685A]">
-          {isEn
-            ? 'Manage your personal identity, ujroh disbursement bank account, and account password.'
-            : 'Kelola identitas diri, rekening pencairan ujroh, dan kata sandi akun Anda.'}
+          {pickLocale(
+            locale,
+            'Kelola identitas diri, rekening pencairan ujroh, dan kata sandi akun Anda.',
+            'Manage your personal identity, ujroh disbursement bank account, and account password.',
+            'إدارة بياناتك الشخصية، وحسابك البنكي لصرف الأجرة، وكلمة مرور الحساب.'
+          )}
         </p>
       </div>
 
@@ -285,8 +288,8 @@ export const ProfilePage: React.FC = () => {
                 <Save className="h-4 w-4" />
                 <span>
                   {profileSaving
-                    ? (isEn ? 'Saving...' : 'Menyimpan...')
-                    : (isEn ? 'Save Profile Changes' : 'Simpan Perubahan Profil')}
+                    ? pickLocale(locale, 'Menyimpan...', 'Saving...', 'جارٍ الحفظ...')
+                    : pickLocale(locale, 'Simpan Perubahan Profil', 'Save Profile Changes', 'حفظ تغييرات الملف الشخصي')}
                 </span>
               </button>
             </div>
@@ -384,8 +387,8 @@ export const ProfilePage: React.FC = () => {
                 <KeyRound className="h-4 w-4" />
                 <span>
                   {passwordSaving
-                    ? (isEn ? 'Processing...' : 'Memproses...')
-                    : (isEn ? 'Change Password' : 'Ubah Kata Sandi')}
+                    ? pickLocale(locale, 'Memproses...', 'Processing...', 'جارٍ المعالجة...')
+                    : pickLocale(locale, 'Ubah Kata Sandi', 'Change Password', 'تغيير كلمة المرور')}
                 </span>
               </button>
             </div>

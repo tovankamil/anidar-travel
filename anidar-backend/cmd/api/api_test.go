@@ -91,6 +91,11 @@ func setupTestEngineWithDB(t *testing.T) (*gin.Engine, *config.Config, *gorm.DB)
 		apiV1.GET("/ping", func(c *gin.Context) {
 			c.JSON(http.StatusOK, gin.H{"message": "pong"})
 		})
+		// Public Locale Detection (No JWT required)
+		apiV1.GET("/public/locale", adminITHandler.GetPublicLocale)
+		chatHandler := httpDelivery.NewChatHandler()
+		apiV1.POST("/public/chat", chatHandler.PublicChat)
+		apiV1.POST("/public/chatbot", chatHandler.PublicChat)
 		// Public Webhook
 		apiV1.POST("/payments/webhook", paymentHandler.HandleWebhook)
 		apiV1.POST("/disbursements/webhook", disbursementHandler.HandleWebhook)

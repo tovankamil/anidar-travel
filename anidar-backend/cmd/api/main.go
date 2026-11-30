@@ -182,6 +182,12 @@ func main() {
 			})
 		})
 
+		// Public Locale Detection (No JWT required)
+		apiV1.GET("/public/locale", adminITHandler.GetPublicLocale)
+		chatHandler := httpDelivery.NewChatHandler()
+		apiV1.POST("/public/chat", chatHandler.PublicChat)
+		apiV1.POST("/public/chatbot", chatHandler.PublicChat)
+
 		// Public Payment Gateway Webhook Callback (Protected with HMAC-SHA512)
 		apiV1.POST("/payments/webhook", paymentHandler.HandleWebhook)
 		// Public Disbursement Gateway Webhook Callback (Protected with HMAC-SHA512)

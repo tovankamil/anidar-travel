@@ -30,7 +30,7 @@ import { api, extractErrorMessage } from '../../lib/api';
 import { formatDateTime } from '../../lib/format';
 import { PastelBadge } from '../../components/VeylixBadges';
 import { useAuthStore } from '../../store/authStore';
-import { useLangStore } from '../../store/langStore';
+import { pickLocale, useLangStore } from '../../store/langStore';
 import type {
   ActivityLogItem,
   ApiEnvelope,
@@ -635,15 +635,30 @@ export const AdminITPage: React.FC = () => {
           <div>
             <PastelBadge tone="ice">
               <ServerCog className="h-3.5 w-3.5" />
-              <span>{isEn ? 'IT Infrastructure & Security' : 'Infrastruktur IT & Keamanan'}</span>
+              <span>
+                {pickLocale(
+                  locale,
+                  'Infrastruktur IT & Keamanan',
+                  'IT Infrastructure & Security',
+                  'البنية التحتية لتقنية المعلومات والأمان'
+                )}
+              </span>
             </PastelBadge>
             <h1 className="mt-2 text-2xl font-extrabold text-[#2A261E]">
-              {isEn ? 'IT, WAF & Database Center' : 'Pusat IT, WAF & Database'}
+              {pickLocale(
+                locale,
+                'Pusat IT, WAF & Database',
+                'IT, WAF & Database Center',
+                'مركز تقنية المعلومات وجدار الحماية وقاعدة البيانات'
+              )}
             </h1>
             <p className="mt-1 text-sm text-[#6F685A]">
-              {isEn
-                ? 'Real-time server telemetry, WAF/DDoS threat mitigation, user activity audit, and database CRUD explorer.'
-                : 'Pemantauan telemetri server real-time, mitigasi ancaman WAF/DDoS, audit aktivitas pengguna, dan eksplorasi CRUD database.'}
+              {pickLocale(
+                locale,
+                'Pemantauan telemetri server real-time, mitigasi ancaman WAF/DDoS, audit aktivitas pengguna, dan eksplorasi CRUD database.',
+                'Real-time server telemetry, WAF/DDoS threat mitigation, user activity audit, and database CRUD explorer.',
+                'مراقبة قياسات الخادم الفورية، والتخفيف من تهديدات WAF/DDoS، وتدقيق نشاط المستخدمين، وإدارة قاعدة البيانات.'
+              )}
             </p>
           </div>
 
@@ -652,24 +667,24 @@ export const AdminITPage: React.FC = () => {
               [
                 {
                   id: 'telemetry',
-                  label: isEn ? 'Telemetry, WAF & DDoS' : 'Telemetri, WAF & DDoS',
+                  label: pickLocale(locale, 'Telemetri, WAF & DDoS', 'Telemetry, WAF & DDoS', 'القياسات و WAF و DDoS'),
                   icon: Activity,
                 },
                 {
                   id: 'activity',
-                  label: isEn ? 'Activity Log' : 'Log Aktivitas',
+                  label: pickLocale(locale, 'Log Aktivitas', 'Activity Log', 'سجل النشاط'),
                   icon: ShieldCheck,
                 },
                 {
                   id: 'database',
-                  label: isEn ? 'Database Explorer & CRUD' : 'Eksplorasi & CRUD Database',
+                  label: pickLocale(locale, 'Eksplorasi & CRUD Database', 'Database Explorer & CRUD', 'مستكشف قاعدة البيانات'),
                   icon: Database,
                 },
                 ...(isAdminIT
                   ? [
                       {
                         id: 'rbac' as const,
-                        label: isEn ? 'RBAC & Menu Access' : 'RBAC & Akses Menu',
+                        label: pickLocale(locale, 'RBAC & Akses Menu', 'RBAC & Menu Access', 'صلاحيات RBAC والقوائم'),
                         icon: KeyRound,
                       },
                     ]
@@ -719,7 +734,7 @@ export const AdminITPage: React.FC = () => {
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-2">
               <span className="text-xs font-semibold text-[#6F685A]">
-                {isEn ? 'Live Monitoring' : 'Pemantauan Langsung'}
+                {pickLocale(locale, 'Pemantauan Langsung', 'Live Monitoring', 'المراقبة المباشرة')}
               </span>
               {telemetry?.updated_at && (
                 <span className="text-[11px] text-[#6F685A]">
@@ -736,7 +751,7 @@ export const AdminITPage: React.FC = () => {
                   onChange={(e) => setAutoRefresh(e.target.checked)}
                   className="accent-[#D9A404]"
                 />
-                <span>{isEn ? 'Auto-refresh (3s)' : 'Auto-refresh (3 detik)'}</span>
+                <span>{pickLocale(locale, 'Auto-refresh (3 detik)', 'Auto-refresh (3s)', 'تحديث تلقائي (3 ثوانٍ)')}</span>
               </label>
 
               <button
@@ -746,7 +761,7 @@ export const AdminITPage: React.FC = () => {
                 className="inline-flex items-center gap-1.5 rounded-full border border-[#E4DEC9] bg-white px-4 py-1.5 text-xs font-bold text-[#2A261E] hover:bg-[#EAE4D6]/60"
               >
                 <RefreshCw className={`h-3.5 w-3.5 ${telemetryLoading ? 'animate-spin' : ''}`} />
-                <span>{isEn ? 'Refresh' : 'Segarkan'}</span>
+                <span>{pickLocale(locale, 'Segarkan', 'Refresh', 'تحديث')}</span>
               </button>
             </div>
           </div>
@@ -775,7 +790,7 @@ export const AdminITPage: React.FC = () => {
               </div>
               <PastelBadge tone="peach">
                 <ShieldAlert className="h-3.5 w-3.5" />
-                <span>{isEn ? 'HIGH ALERT' : 'SIAGA TINGGI'}</span>
+                <span>{pickLocale(locale, 'SIAGA TINGGI', 'HIGH ALERT', 'تنبيه عالي الخطورة')}</span>
               </PastelBadge>
             </div>
           )}
@@ -785,7 +800,7 @@ export const AdminITPage: React.FC = () => {
             <div className="veylix-card p-5">
               <div className="flex items-center justify-between">
                 <span className="text-xs font-semibold text-[#6F685A]">
-                  {isEn ? 'CPU & Goroutines' : 'CPU & Goroutines'}
+                  {pickLocale(locale, 'CPU & Goroutines', 'CPU & Goroutines', 'المعالج و Goroutines')}
                 </span>
                 <Cpu className="h-4 w-4 text-[#8A6100]" />
               </div>
@@ -806,7 +821,7 @@ export const AdminITPage: React.FC = () => {
             <div className="veylix-card p-5">
               <div className="flex items-center justify-between">
                 <span className="text-xs font-semibold text-[#6F685A]">
-                  {isEn ? 'Memory (Process & Host)' : 'Memori (Proses & Host)'}
+                  {pickLocale(locale, 'Memori (Proses & Host)', 'Memory (Process & Host)', 'الذاكرة (العملية والمضيف)')}
                 </span>
                 <HardDrive className="h-4 w-4 text-[#1B5E91]" />
               </div>
@@ -823,7 +838,7 @@ export const AdminITPage: React.FC = () => {
             <div className="veylix-card p-5">
               <div className="flex items-center justify-between">
                 <span className="text-xs font-semibold text-[#6F685A]">
-                  {isEn ? 'Live Traffic (RPS & Total)' : 'Trafik Langsung (RPS & Total)'}
+                  {pickLocale(locale, 'Trafik Langsung (RPS & Total)', 'Live Traffic (RPS & Total)', 'حركة المرور المباشرة')}
                 </span>
                 <Activity className="h-4 w-4 text-[#0F6B46]" />
               </div>
@@ -832,7 +847,7 @@ export const AdminITPage: React.FC = () => {
               </p>
               <p className="mt-2 text-xs text-[#6F685A]">
                 {telemetry
-                  ? `${isEn ? 'Total' : 'Total'}: ${totalRequests.toLocaleString()} • ${isEn ? 'Blocked' : 'Diblokir'}: ${blockedCount.toLocaleString()}`
+                  ? `${pickLocale(locale, 'Total', 'Total', 'الإجمالي')}: ${totalRequests.toLocaleString()} • ${pickLocale(locale, 'Diblokir', 'Blocked', 'محظور')}: ${blockedCount.toLocaleString()}`
                   : '--'}
               </p>
             </div>
@@ -840,7 +855,7 @@ export const AdminITPage: React.FC = () => {
             <div className="veylix-card p-5">
               <div className="flex items-center justify-between">
                 <span className="text-xs font-semibold text-[#6F685A]">
-                  {isEn ? 'WAF Threats & Blocked IPs' : 'Ancaman WAF & IP Diblokir'}
+                  {pickLocale(locale, 'Ancaman WAF & IP Diblokir', 'WAF Threats & Blocked IPs', 'تهديدات WAF وعناوين IP المحظورة')}
                 </span>
                 <ShieldAlert className="h-4 w-4 text-[#9E4221]" />
               </div>
@@ -919,15 +934,15 @@ export const AdminITPage: React.FC = () => {
           {/* Incoming IP Addresses Table */}
           <section className="veylix-card p-6">
             <h2 className="text-base font-extrabold text-[#2A261E]">
-              {isEn ? 'Incoming IP Addresses (Top IPs)' : 'Alamat IP Masuk (Top IPs)'}
+              {pickLocale(locale, 'Alamat IP Masuk (Top IPs)', 'Incoming IP Addresses (Top IPs)', 'عناوين IP الواردة (الأكثر طلباً)')}
             </h2>
             <div className="mt-4 overflow-x-auto">
               <table className="w-full text-left text-xs">
                 <thead>
                   <tr className="border-b border-[#E4DEC9] text-[#6F685A]">
-                    <th className="pb-3 font-semibold">IP Address</th>
+                    <th className="pb-3 font-semibold">{pickLocale(locale, 'IP Address', 'IP Address', 'عنوان IP')}</th>
                     <th className="pb-3 font-semibold">
-                      {isEn ? 'Location / Region & ISP' : 'Lokasi / Wilayah & ISP'}
+                      {pickLocale(locale, 'Lokasi / Wilayah & ISP', 'Location / Region & ISP', 'الموقع / المنطقة ومزود الخدمة')}
                     </th>
                     <th className="pb-3 font-semibold">{isEn ? 'Requests' : 'Jumlah Request'}</th>
                     <th className="pb-3 font-semibold">RPS</th>
@@ -1023,20 +1038,20 @@ export const AdminITPage: React.FC = () => {
             {/* WAF Events Log */}
             <section className="veylix-card p-6 xl:col-span-2">
               <h2 className="text-base font-extrabold text-[#2A261E]">
-                {isEn ? 'WAF Events Log' : 'Log Kejadian WAF'}
+                {pickLocale(locale, 'Log Kejadian WAF', 'WAF Events Log', 'سجل أحداث جدار الحماية (WAF)')}
               </h2>
               <div className="mt-4 overflow-x-auto">
                 <table className="w-full text-left text-xs">
                   <thead>
                     <tr className="border-b border-[#E4DEC9] text-[#6F685A]">
-                      <th className="pb-3 font-semibold">{isEn ? 'Time' : 'Waktu'}</th>
-                      <th className="pb-3 font-semibold">IP Address</th>
-                      <th className="pb-3 font-semibold">{isEn ? 'Actor / Mitra' : 'Aktor / Mitra'}</th>
-                      <th className="pb-3 font-semibold">{isEn ? 'Location' : 'Lokasi'}</th>
-                      <th className="pb-3 font-semibold">{isEn ? 'Attack Type' : 'Tipe Serangan'}</th>
-                      <th className="pb-3 font-semibold">Severity</th>
-                      <th className="pb-3 font-semibold">Path</th>
-                      <th className="pb-3 text-right font-semibold">{isEn ? 'Action' : 'Aksi'}</th>
+                      <th className="pb-3 font-semibold">{pickLocale(locale, 'Waktu', 'Time', 'الوقت')}</th>
+                      <th className="pb-3 font-semibold">{pickLocale(locale, 'IP Address', 'IP Address', 'عنوان IP')}</th>
+                      <th className="pb-3 font-semibold">{pickLocale(locale, 'Aktor / Mitra', 'Actor / Mitra', 'الفاعل / الشريك')}</th>
+                      <th className="pb-3 font-semibold">{pickLocale(locale, 'Lokasi', 'Location', 'الموقع')}</th>
+                      <th className="pb-3 font-semibold">{pickLocale(locale, 'Tipe Serangan', 'Attack Type', 'نوع الهجوم')}</th>
+                      <th className="pb-3 font-semibold">{pickLocale(locale, 'Severity', 'Severity', 'الخطورة')}</th>
+                      <th className="pb-3 font-semibold">{pickLocale(locale, 'Path', 'Path', 'المسار')}</th>
+                      <th className="pb-3 text-end font-semibold">{pickLocale(locale, 'Aksi', 'Action', 'الإجراء')}</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-[#E4DEC9]/60">
@@ -1218,7 +1233,7 @@ export const AdminITPage: React.FC = () => {
         <section className="veylix-card p-6">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <h2 className="text-base font-extrabold text-[#2A261E]">
-              {isEn ? 'User & System Activity Log' : 'Log Aktivitas Pengguna & Sistem'}
+              {pickLocale(locale, 'Log Aktivitas Pengguna & Sistem', 'User & System Activity Log', 'سجل نشاط المستخدمين والنظام')}
             </h2>
 
             <form
@@ -1230,13 +1245,13 @@ export const AdminITPage: React.FC = () => {
               className="flex items-center gap-2"
             >
               <div className="relative">
-                <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#6F685A]" />
+                <Search className="pointer-events-none absolute start-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#6F685A]" />
                 <input
                   type="text"
                   value={activitySearch}
                   onChange={(e) => setActivitySearch(e.target.value)}
-                  placeholder={isEn ? 'Search username, IP, or path...' : 'Cari username, IP, atau path...'}
-                  className="w-56 sm:w-64 rounded-full border border-[#E4DEC9] bg-white py-1.5 pl-8 pr-3 text-xs text-[#2A261E] focus:border-[#D9A404] focus:outline-none"
+                  placeholder={pickLocale(locale, 'Cari username, IP, atau path...', 'Search username, IP, or path...', 'ابحث عن اسم المستخدم أو IP أو المسار...')}
+                  className="w-56 sm:w-64 rounded-full border border-[#E4DEC9] bg-white py-1.5 ps-8 pe-3 text-xs text-[#2A261E] focus:border-[#D9A404] focus:outline-none"
                 />
               </div>
               <button
@@ -1244,7 +1259,7 @@ export const AdminITPage: React.FC = () => {
                 disabled={activityLoading}
                 className="rounded-full bg-[#2A261E] px-4 py-1.5 text-xs font-bold text-[#FDE896]"
               >
-                {isEn ? 'Search' : 'Cari'}
+                {pickLocale(locale, 'Cari', 'Search', 'بحث')}
               </button>
             </form>
           </div>
@@ -1340,11 +1355,11 @@ export const AdminITPage: React.FC = () => {
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex flex-wrap items-center gap-3">
               <label htmlFor="db-table-select" className="text-xs font-bold text-[#2A261E]">
-                {isEn ? 'Select Table:' : 'Pilih Tabel:'}
+                {pickLocale(locale, 'Pilih Tabel:', 'Select Table:', 'اختر الجدول:')}
               </label>
               <select
                 id="db-table-select"
-                aria-label={isEn ? 'Select Database Table' : 'Pilih Tabel Database'}
+                aria-label={pickLocale(locale, 'Pilih Tabel Database', 'Select Database Table', 'اختر جدول قاعدة البيانات')}
                 value={selectedTable}
                 onChange={(e) => {
                   setSelectedTable(e.target.value);
@@ -1368,7 +1383,7 @@ export const AdminITPage: React.FC = () => {
                 className="inline-flex items-center gap-1.5 rounded-full border border-[#E4DEC9] bg-white px-3.5 py-1.5 text-xs font-bold text-[#2A261E]"
               >
                 <RefreshCw className={`h-3.5 w-3.5 ${dbLoading ? 'animate-spin' : ''}`} />
-                <span>{isEn ? 'Refresh' : 'Segarkan'}</span>
+                <span>{pickLocale(locale, 'Segarkan', 'Refresh', 'تحديث')}</span>
               </button>
               <button
                 type="button"
@@ -1377,7 +1392,7 @@ export const AdminITPage: React.FC = () => {
                 className="inline-flex items-center gap-1.5 rounded-full bg-[#2A261E] px-4 py-1.5 text-xs font-bold text-[#FDE896] hover:bg-[#3d372c] disabled:opacity-50"
               >
                 <Plus className="h-3.5 w-3.5" />
-                <span>{isEn ? '+ Add Row' : '+ Tambah Baris'}</span>
+                <span>{pickLocale(locale, '+ Tambah Baris', '+ Add Row', '+ إضافة صف')}</span>
               </button>
             </div>
           </div>
@@ -1493,12 +1508,15 @@ export const AdminITPage: React.FC = () => {
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
               <h2 className="text-lg font-extrabold text-[#2A261E]">
-                {isEn ? 'Dynamic RBAC Menu Matrix' : 'Matriks RBAC & Akses Menu Dinamis'}
+                {pickLocale(locale, 'Matriks RBAC & Akses Menu Dinamis', 'Dynamic RBAC Menu Matrix', 'مصفوفة صلاحيات RBAC والقوائم الديناميكية')}
               </h2>
               <p className="text-xs text-[#6F685A]">
-                {isEn
-                  ? 'Manage sidebar & route access per role. Admin IT access to IT Center is permanently locked.'
-                  : 'Kelola akses menu sidebar & rute per peran. Akses Admin IT ke Pusat IT dikunci permanen.'}
+                {pickLocale(
+                  locale,
+                  'Kelola akses menu sidebar & rute per peran. Akses Admin IT ke Pusat IT dikunci permanen.',
+                  'Manage sidebar & route access per role. Admin IT access to IT Center is permanently locked.',
+                  'إدارة صلاحيات القائمة الجانبية والمسارات لكل دور. وصول مسؤول تقنية المعلومات إلى مركز IT مقفل بشكل دائم.'
+                )}
               </p>
             </div>
 
@@ -1510,7 +1528,7 @@ export const AdminITPage: React.FC = () => {
                 className="inline-flex items-center gap-1.5 rounded-full border border-[#E4DEC9] bg-white px-4 py-2 text-xs font-bold text-[#5A5346] hover:bg-[#EAE4D6]/60 disabled:opacity-50"
               >
                 <RotateCcw className="h-3.5 w-3.5" />
-                <span>{isEn ? 'Reset Default Mitra' : 'Reset Default Mitra'}</span>
+                <span>{pickLocale(locale, 'Reset Default Mitra', 'Reset Default Mitra', 'إعادة تعيين الشريك الافتراضي')}</span>
               </button>
               <button
                 type="button"
@@ -1521,12 +1539,8 @@ export const AdminITPage: React.FC = () => {
                 <Save className="h-3.5 w-3.5" />
                 <span>
                   {rbacSaving
-                    ? isEn
-                      ? 'Saving...'
-                      : 'Menyimpan...'
-                    : isEn
-                      ? 'Save RBAC Changes'
-                      : 'Simpan Perubahan RBAC'}
+                    ? pickLocale(locale, 'Menyimpan...', 'Saving...', 'جارٍ الحفظ...')
+                    : pickLocale(locale, 'Simpan Perubahan RBAC', 'Save RBAC Changes', 'حفظ تغييرات الصلاحيات')}
                 </span>
               </button>
             </div>
@@ -1534,7 +1548,7 @@ export const AdminITPage: React.FC = () => {
 
           {rbacLoading ? (
             <div className="py-10 text-center text-xs font-medium text-[#6F685A]">
-              {isEn ? 'Loading RBAC matrix...' : 'Memuat matriks RBAC...'}
+              {pickLocale(locale, 'Memuat matriks RBAC...', 'Loading RBAC matrix...', 'جارٍ تحميل مصفوفة الصلاحيات...')}
             </div>
           ) : rbacMatrix ? (
             <div className="overflow-x-auto rounded-2xl border border-[#E4DEC9] bg-white">
@@ -1542,10 +1556,10 @@ export const AdminITPage: React.FC = () => {
                 <thead className="border-b border-[#E4DEC9] bg-[#FBF9F4] text-[#6F685A]">
                   <tr>
                     <th className="px-4 py-3 font-bold">
-                      {isEn ? 'Menu / Route' : 'Menu / Rute'}
+                      {pickLocale(locale, 'Menu / Rute', 'Menu / Route', 'القائمة / المسار')}
                     </th>
                     <th className="px-3 py-3 font-bold">
-                      {isEn ? 'Group' : 'Grup'}
+                      {pickLocale(locale, 'Grup', 'Group', 'المجموعة')}
                     </th>
                     {rbacMatrix.roles.map((r) => (
                       <th key={r.key} className="px-4 py-3 text-center font-bold">

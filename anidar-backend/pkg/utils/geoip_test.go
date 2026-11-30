@@ -93,3 +93,42 @@ func TestExtractGeoFromHeaders(t *testing.T) {
 	assert.Equal(t, "West Java", loc.Region)
 	assert.Equal(t, "Bandung", loc.City)
 }
+
+func TestLocaleForCountry(t *testing.T) {
+	tests := []struct {
+		name        string
+		countryCode string
+		region      string
+		city        string
+		want        string
+	}{
+		{name: "Indonesia uppercase", countryCode: "ID", want: "id"},
+		{name: "Indonesia lowercase", countryCode: "id", want: "id"},
+		{name: "Local network", countryCode: "LOCAL", want: "id"},
+		{name: "Local network lowercase", countryCode: "local", want: "id"},
+		{name: "Saudi Arabia", countryCode: "SA", want: "ar"},
+		{name: "UAE", countryCode: "AE", want: "ar"},
+		{name: "Egypt", countryCode: "EG", want: "ar"},
+		{name: "Qatar", countryCode: "QA", want: "ar"},
+		{name: "Kuwait", countryCode: "KW", want: "ar"},
+		{name: "Jordan", countryCode: "JO", want: "ar"},
+		{name: "Morocco", countryCode: "MA", want: "ar"},
+		{name: "Madinah city override", countryCode: "", city: "Madinah", want: "ar"},
+		{name: "Medina city override", countryCode: "XX", city: "Al Medina", want: "ar"},
+		{name: "Makkah region override", countryCode: "", region: "Makkah Province", want: "ar"},
+		{name: "Mecca city override", countryCode: "", city: "Mecca", want: "ar"},
+		{name: "Riyadh city override", countryCode: "", city: "Riyadh", want: "ar"},
+		{name: "Jeddah city override", countryCode: "", city: "Jeddah", want: "ar"},
+		{name: "United States", countryCode: "US", want: "en"},
+		{name: "Singapore", countryCode: "SG", want: "en"},
+		{name: "United Kingdom", countryCode: "GB", want: "en"},
+		{name: "Empty fallback", countryCode: "", want: "en"},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			got := LocaleForCountry(tc.countryCode, tc.region, tc.city)
+			assert.Equal(t, tc.want, got)
+		})
+	}
+}

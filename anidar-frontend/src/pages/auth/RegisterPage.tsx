@@ -2,6 +2,8 @@ import React, { useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { Sparkles, AlertCircle, CheckCircle2, ArrowRight } from 'lucide-react';
 import { useAuthStore } from '../../store/authStore';
+import { pickLocale, useLangStore } from '../../store/langStore';
+import { LanguageSwitcher } from '../../components/LanguageSwitcher';
 
 const BANKS = ['BSI', 'BCA', 'MANDIRI', 'BRI', 'BNI'];
 
@@ -9,6 +11,7 @@ export const RegisterPage: React.FC = () => {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const { register, isLoading, error, clearError } = useAuthStore();
+  const { locale } = useLangStore();
 
   const [form, setForm] = useState({
     name: '',
@@ -34,11 +37,25 @@ export const RegisterPage: React.FC = () => {
     setValidationError(null);
 
     if (form.nik.trim().length !== 16) {
-      setValidationError('NIK KTP wajib tepat 16 digit.');
+      setValidationError(
+        pickLocale(
+          locale,
+          'NIK KTP wajib tepat 16 digit.',
+          'National ID (NIK) must be exactly 16 digits.',
+          'يجب أن يتكون رقم الهوية الوطنية من 16 رقماً بالضبط.'
+        )
+      );
       return;
     }
     if (form.password.length < 8) {
-      setValidationError('Kata sandi minimal 8 karakter.');
+      setValidationError(
+        pickLocale(
+          locale,
+          'Kata sandi minimal 8 karakter.',
+          'Password must be at least 8 characters.',
+          'يجب أن تتكون كلمة المرور من 8 أحرف على الأقل.'
+        )
+      );
       return;
     }
 
@@ -51,7 +68,14 @@ export const RegisterPage: React.FC = () => {
         nik: form.nik.trim(),
         referral_code: form.referral_code.trim() || undefined,
       });
-      setSuccessMsg('Pendaftaran berhasil! Mengarahkan ke dashboard...');
+      setSuccessMsg(
+        pickLocale(
+          locale,
+          'Pendaftaran berhasil! Mengarahkan ke dashboard...',
+          'Registration successful! Redirecting to dashboard...',
+          'تم التسجيل بنجاح! جارٍ التوجيه إلى لوحة التحكم...'
+        )
+      );
       setTimeout(() => navigate('/dashboard'), 800);
     } catch {
       // handled by store
@@ -85,14 +109,28 @@ export const RegisterPage: React.FC = () => {
             <Sparkles className="h-6 w-6" />
           </div>
           <h1 className="text-2xl font-extrabold text-[#FBF9F4] drop-shadow-sm">
-            Registrasi Mitra & Jamaah
+            {pickLocale(
+              locale,
+              'Registrasi Mitra & Jamaah',
+              'Partner & Pilgrim Registration',
+              'تسجيل الشركاء والمعتمرين'
+            )}
           </h1>
           <p className="mt-1 text-xs font-medium text-[#FDE896]/90 drop-shadow-sm">
-            Bergabung dengan Anidar Travel Smart Ecosystem (Akad Syariah Transparan)
+            {pickLocale(
+              locale,
+              'Bergabung dengan Anidar Travel Smart Ecosystem (Akad Syariah Transparan)',
+              'Join Anidar Travel Smart Ecosystem (Transparent Shariah Contract)',
+              'انضم إلى منظومة أنيدار ترافل الذكية (عقود شرعية شفافة)'
+            )}
           </p>
         </div>
 
         <div className="veylix-card !bg-[#FBF9F4]/95 p-6 shadow-2xl backdrop-blur-md sm:p-8">
+          <div className="mb-4 flex justify-end">
+            <LanguageSwitcher compact />
+          </div>
+
           {(error || validationError) && (
             <div className="mb-4 flex items-start gap-2 rounded-2xl border border-[#F6CCB9] bg-[#FCE8DF] p-3.5 text-xs font-medium text-[#9E4221]">
               <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
@@ -109,7 +147,9 @@ export const RegisterPage: React.FC = () => {
 
           <form onSubmit={handleSubmit} className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div className="sm:col-span-2">
-              <label className="mb-1 block text-xs font-semibold">Nama Lengkap (Sesuai KTP)</label>
+              <label className="mb-1 block text-xs font-semibold">
+                {pickLocale(locale, 'Nama Lengkap (Sesuai KTP)', 'Full Name (As on ID)', 'الاسم الكامل (حسب الهوية)')}
+              </label>
               <input
                 type="text"
                 required
@@ -122,7 +162,9 @@ export const RegisterPage: React.FC = () => {
             </div>
 
             <div>
-              <label className="mb-1 block text-xs font-semibold">Email</label>
+              <label className="mb-1 block text-xs font-semibold">
+                {pickLocale(locale, 'Email', 'Email', 'البريد الإلكتروني')}
+              </label>
               <input
                 type="email"
                 required
@@ -134,7 +176,9 @@ export const RegisterPage: React.FC = () => {
             </div>
 
             <div>
-              <label className="mb-1 block text-xs font-semibold">Nomor WhatsApp</label>
+              <label className="mb-1 block text-xs font-semibold">
+                {pickLocale(locale, 'Nomor WhatsApp', 'WhatsApp Number', 'رقم واتساب')}
+              </label>
               <input
                 type="tel"
                 required
@@ -147,7 +191,9 @@ export const RegisterPage: React.FC = () => {
             </div>
 
             <div>
-              <label className="mb-1 block text-xs font-semibold">NIK KTP (16 Digit)</label>
+              <label className="mb-1 block text-xs font-semibold">
+                {pickLocale(locale, 'NIK KTP (16 Digit)', 'National ID / NIK (16 Digits)', 'رقم الهوية الوطنية (16 رقماً)')}
+              </label>
               <input
                 type="text"
                 required
@@ -160,33 +206,40 @@ export const RegisterPage: React.FC = () => {
             </div>
 
             <div>
-              <label className="mb-1 block text-xs font-semibold">Kata Sandi</label>
+              <label className="mb-1 block text-xs font-semibold">
+                {pickLocale(locale, 'Kata Sandi', 'Password', 'كلمة المرور')}
+              </label>
               <input
                 type="password"
                 required
                 minLength={8}
                 value={form.password}
                 onChange={(e) => handleChange('password', e.target.value)}
-                placeholder="Min. 8 karakter"
+                placeholder={pickLocale(locale, 'Min. 8 karakter', 'Min. 8 characters', '8 أحرف على الأقل')}
                 className="veylix-input w-full px-3.5 py-2.5 text-sm"
               />
             </div>
 
             <div className="sm:col-span-2">
               <label className="mb-1 block text-xs font-semibold">
-                Kode Referral Sponsor <span className="font-normal text-[#6F685A]">(Opsional)</span>
+                {pickLocale(locale, 'Kode Referral Sponsor', 'Sponsor Referral Code', 'رمز إحالة الراعي')}{' '}
+                <span className="font-normal text-[#6F685A]">
+                  {pickLocale(locale, '(Opsional)', '(Optional)', '(اختياري)')}
+                </span>
               </label>
               <input
                 type="text"
                 value={form.referral_code}
                 onChange={(e) => handleChange('referral_code', e.target.value.toUpperCase())}
-                placeholder="Contoh: ANIDAR-GM01"
+                placeholder={pickLocale(locale, 'Contoh: ANIDAR-GM01', 'Example: ANIDAR-GM01', 'مثال: ANIDAR-GM01')}
                 className="veylix-input w-full px-3.5 py-2.5 font-mono text-sm uppercase"
               />
             </div>
 
             <div>
-              <label className="mb-1 block text-xs font-semibold">Bank Pencairan</label>
+              <label className="mb-1 block text-xs font-semibold">
+                {pickLocale(locale, 'Bank Pencairan', 'Disbursement Bank', 'بنك الصرف')}
+              </label>
               <select
                 value={form.bank_name}
                 onChange={(e) => handleChange('bank_name', e.target.value)}
@@ -194,14 +247,19 @@ export const RegisterPage: React.FC = () => {
               >
                 {BANKS.map((b) => (
                   <option key={b} value={b}>
-                    {b} {b === 'BSI' ? '(Gratis Admin Rp 0)' : '(Admin Rp 6.500)'}
+                    {b}{' '}
+                    {b === 'BSI'
+                      ? pickLocale(locale, '(Gratis Admin Rp 0)', '(Free Admin Rp 0)', '(بدون رسوم إدارية)')
+                      : pickLocale(locale, '(Admin Rp 6.500)', '(Admin Rp 6,500)', '(رسوم إدارية Rp 6,500)')}
                   </option>
                 ))}
               </select>
             </div>
 
             <div>
-              <label className="mb-1 block text-xs font-semibold">Nomor Rekening</label>
+              <label className="mb-1 block text-xs font-semibold">
+                {pickLocale(locale, 'Nomor Rekening', 'Bank Account Number', 'رقم الحساب البنكي')}
+              </label>
               <input
                 type="text"
                 required
@@ -213,7 +271,9 @@ export const RegisterPage: React.FC = () => {
             </div>
 
             <div className="sm:col-span-2">
-              <label className="mb-1 block text-xs font-semibold">Nama Pemilik Rekening</label>
+              <label className="mb-1 block text-xs font-semibold">
+                {pickLocale(locale, 'Nama Pemilik Rekening', 'Account Holder Name', 'اسم صاحب الحساب')}
+              </label>
               <input
                 type="text"
                 required
@@ -230,16 +290,20 @@ export const RegisterPage: React.FC = () => {
                 disabled={isLoading}
                 className="flex w-full items-center justify-center gap-2 rounded-2xl bg-[#2A261E] px-5 py-3 text-sm font-bold text-[#FDE896] hover:scale-[1.01] transition-transform disabled:opacity-60"
               >
-                <span>{isLoading ? 'Mendaftarkan...' : 'Daftar & Lanjutkan'}</span>
-                <ArrowRight className="h-4 w-4" />
+                <span>
+                  {isLoading
+                    ? pickLocale(locale, 'Mendaftarkan...', 'Registering...', 'جارٍ التسجيل...')
+                    : pickLocale(locale, 'Daftar & Lanjutkan', 'Register & Continue', 'تسجيل ومتابعة')}
+                </span>
+                <ArrowRight className="h-4 w-4 rtl:rotate-180" />
               </button>
             </div>
           </form>
 
           <p className="mt-5 text-center text-xs text-[#6F685A]">
-            Sudah memiliki akun?{' '}
+            {pickLocale(locale, 'Sudah memiliki akun?', 'Already have an account?', 'لديك حساب بالفعل؟')}{' '}
             <Link to="/login" className="font-bold text-[#8A6100] underline underline-offset-4">
-              Masuk di sini
+              {pickLocale(locale, 'Masuk di sini', 'Sign in here', 'سجّل الدخول هنا')}
             </Link>
           </p>
         </div>

@@ -21,7 +21,7 @@ import { api, extractErrorMessage } from '../../lib/api';
 import { formatIDR } from '../../lib/format';
 import { PastelBadge } from '../../components/VeylixBadges';
 import { useAuthStore } from '../../store/authStore';
-import { useLangStore } from '../../store/langStore';
+import { pickLocale, useLangStore } from '../../store/langStore';
 import type {
   AgentAdminItem,
   AdminSavePackageRequest,
@@ -105,7 +105,7 @@ const EMPTY_PACKAGE_FORM: AdminSavePackageRequest = {
 
 export const UmrohPackagesPage: React.FC = () => {
   const { user, agent } = useAuthStore();
-  const isEn = useLangStore((s) => s.locale === 'en');
+  const locale = useLangStore((s) => s.locale);
   const role = user?.role ?? 'jamaah';
   const isSuperAdmin = role === 'super_admin';
   const isAdminOrFinance = role === 'super_admin' || role === 'finance';
@@ -407,14 +407,17 @@ export const UmrohPackagesPage: React.FC = () => {
             <div>
               <div className="flex flex-wrap items-center gap-2">
                 <h1 className="text-xl sm:text-2xl font-extrabold tracking-tight text-[#2A261E]">
-                  {isEn ? 'Umrah Packages & Departures' : 'Paket Umroh & Keberangkatan'}
+                  {pickLocale(locale, 'Paket Umroh & Keberangkatan', 'Umrah Packages & Departures', 'باقات العمرة ومواعيد المغادرة')}
                 </h1>
                 <PastelBadge tone="amber">Veylix Syariah</PastelBadge>
               </div>
               <p className="mt-1 text-sm text-[#6F685A]">
-                {isEn
-                  ? 'Choose the best departure package and transparently use your Umrah Savings or Ujroh Wallet balance.'
-                  : 'Pilih paket keberangkatan terbaik, gunakan saldo Tabungan Umroh atau Dompet Ujroh secara transparan.'}
+                {pickLocale(
+                  locale,
+                  'Pilih paket keberangkatan terbaik, gunakan saldo Tabungan Umroh atau Dompet Ujroh secara transparan.',
+                  'Choose the best departure package and transparently use your Umrah Savings or Ujroh Wallet balance.',
+                  'اختر أفضل باقة سفر واستخدم رصيد مدخرات العمرة أو محفظة الأجرة بشفافية.'
+                )}
               </p>
             </div>
           </div>
@@ -427,7 +430,7 @@ export const UmrohPackagesPage: React.FC = () => {
                 className="inline-flex items-center gap-2 rounded-2xl bg-[#2A261E] px-4 py-2.5 text-sm font-bold text-[#FDE896] shadow-xs hover:bg-[#3B362C] transition-colors"
               >
                 <Plus className="h-4 w-4" />
-                <span>{isEn ? '+ Add Umrah Package' : '+ Tambah Paket Umroh'}</span>
+                <span>{pickLocale(locale, '+ Tambah Paket Umroh', '+ Add Umrah Package', '+ إضافة باقة عمرة')}</span>
               </button>
             )}
           </div>
@@ -445,7 +448,7 @@ export const UmrohPackagesPage: React.FC = () => {
             }`}
           >
             <Plane className="h-4 w-4" />
-            <span>{isEn ? 'Umrah Package List' : 'Daftar Paket Umroh'}</span>
+            <span>{pickLocale(locale, 'Daftar Paket Umroh', 'Umrah Package List', 'قائمة باقات العمرة')}</span>
           </button>
 
           <button
@@ -458,7 +461,7 @@ export const UmrohPackagesPage: React.FC = () => {
             }`}
           >
             <Ticket className="h-4 w-4" />
-            <span>{isEn ? 'My Bookings' : 'Booking Saya'}</span>
+            <span>{pickLocale(locale, 'Booking Saya', 'My Bookings', 'حجوزاتي')}</span>
           </button>
 
           {isAdminOrFinance && (
@@ -472,7 +475,7 @@ export const UmrohPackagesPage: React.FC = () => {
               }`}
             >
               <ClipboardList className="h-4 w-4" />
-              <span>{isEn ? 'Manage Pilgrim Bookings' : 'Kelola Booking Jamaah'}</span>
+              <span>{pickLocale(locale, 'Kelola Booking Jamaah', 'Manage Pilgrim Bookings', 'إدارة حجوزات المعتمرين')}</span>
             </button>
           )}
         </div>

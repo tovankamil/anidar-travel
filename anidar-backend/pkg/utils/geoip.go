@@ -209,6 +209,47 @@ func localNetworkGeo() GeoLocation {
 	}
 }
 
+var arabCountryCodes = map[string]struct{}{
+	"SA": {}, "AE": {}, "QA": {}, "KW": {}, "BH": {}, "OM": {}, "YE": {},
+	"EG": {}, "JO": {}, "LB": {}, "SY": {}, "IQ": {}, "PS": {}, "MA": {},
+	"DZ": {}, "TN": {}, "LY": {}, "SD": {}, "MR": {}, "SO": {}, "DJ": {}, "KM": {},
+}
+
+var arabLocaleKeywords = []string{
+	"madinah",
+	"medina",
+	"makkah",
+	"mecca",
+	"riyadh",
+	"jeddah",
+}
+
+// LocaleForCountry maps a geolocation's country code, region, and city to a default UI locale ("id", "ar", or "en").
+func LocaleForCountry(countryCode, region, city string) string {
+	code := strings.ToUpper(strings.TrimSpace(countryCode))
+	if code == "ID" {
+		return "id"
+	}
+
+	if _, isArab := arabCountryCodes[code]; isArab {
+		return "ar"
+	}
+
+	lowerRegion := strings.ToLower(strings.TrimSpace(region))
+	lowerCity := strings.ToLower(strings.TrimSpace(city))
+	for _, kw := range arabLocaleKeywords {
+		if strings.Contains(lowerCity, kw) || strings.Contains(lowerRegion, kw) {
+			return "ar"
+		}
+	}
+
+	if code == "LOCAL" {
+		return "id"
+	}
+
+	return "en"
+}
+
 func (r *GeoIPResolver) httpLookup(ip string) (GeoLocation, error) {
 	endpoint := fmt.Sprintf(geoIPAPIEndpointFormat, url.PathEscape(ip))
 	resp, err := r.client.Get(endpoint)

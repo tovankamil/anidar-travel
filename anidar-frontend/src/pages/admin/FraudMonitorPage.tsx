@@ -10,14 +10,34 @@ import {
 import { api, extractErrorMessage } from '../../lib/api';
 import { formatDateTime } from '../../lib/format';
 import { PastelBadge } from '../../components/VeylixBadges';
+import { pickLocale, useLangStore } from '../../store/langStore';
 import type { ApiEnvelope, FraudLogItem } from '../../types/api';
 
-const EVENT_LABELS: Record<string, string> = {
-  duplicate_nik_attempt: 'Percobaan NIK Ganda',
-  device_limit_exceeded: 'Batas Perangkat Terlampaui',
+const EVENT_LABELS: Record<string, { id: string; en: string; ar: string }> = {
+  duplicate_nik_attempt: {
+    id: 'Percobaan NIK Ganda',
+    en: 'Duplicate ID Attempt',
+    ar: 'محاولة تكرار رقم الهوية',
+  },
+  device_limit_exceeded: {
+    id: 'Batas Perangkat Terlampaui',
+    en: 'Device Limit Exceeded',
+    ar: 'تجاوز حد الأجهزة المسموح',
+  },
 };
 
+function isFraudBlocked(log: FraudLogItem): boolean {
+  if (typeof log.is_blocked === 'boolean') return log.is_blocked;
+  return (log.status ?? '').toLowerCase() === 'blocked';
+}
+
+function isFraudResolved(log: FraudLogItem): boolean {
+  if (typeof log.is_blocked === 'boolean') return !log.is_blocked;
+  return (log.status ?? '').toLowerCase() === 'resolved';
+}
+
 export const FraudMonitorPage: React.FC = () => {
+  const { locale } = useLangStore();
   const [logs, setLogs] = useState<FraudLogItem[]>([]);
   const [loading, setLoading] = useState(false);
   const [unblockingId, setUnblockingId] = useState<string | null>(null);
@@ -40,7 +60,17 @@ export const FraudMonitorPage: React.FC = () => {
         setLogs([]);
       }
     } catch (err) {
-      setError(extractErrorMessage(err, 'Gagal memuat log deteksi kecurangan'));
+      setError(
+        extractErrorMessage(
+          err,
+          pickLocale(
+            locale,
+            'Gagal memuat log deteksi kecurangan',
+            'Failed to load fraud detection logs',
+            'فشل تحميل سجلات كشف الاحتيال'
+          )
+        )
+      );
     } finally {
       setLoading(false);
     }
@@ -58,23 +88,36 @@ export const FraudMonitorPage: React.FC = () => {
       await api.post(`/admin/fraud-logs/${id}/unblock`);
       setLogs((prev) =>
         prev.map((item) =>
-          item.id === id ? { ...item, status: 'Resolved' } : item
+          item.id === id ? { ...item, is_blocked: false, status: 'Resolved' } : item
         )
       );
-      setSuccessMsg('Perangkat / akun berhasil dibuka blokirnya (Resolved).');
+      setSuccessMsg(
+        pickLocale(
+          locale,
+          'Perangkat / akun berhasil dibuka blokirnya (Resolved).',
+          'Device / account has been unblocked (Resolved).',
+          'تم رفع الحظر عن الجهاز / الحساب بنجاح (تم الحل).'
+        )
+      );
     } catch (err) {
-      setError(extractErrorMessage(err, 'Gagal membuka blokir fraud log'));
+      setError(
+        extractErrorMessage(
+          err,
+          pickLocale(
+            locale,
+            'Gagal membuka blokir fraud log',
+            'Failed to unblock fraud log',
+            'فشل رفع الحظر عن سجل الاحتيال'
+          )
+        )
+      );
     } finally {
       setUnblockingId(null);
     }
   };
 
-  const blockedCount = logs.filter(
-    (l) => l.status.toLowerCase() === 'blocked'
-  ).length;
-  const resolvedCount = logs.filter(
-    (l) => l.status.toLowerCase() === 'resolved'
-  ).length;
+  const blockedCount = logs.filter(isFraudBlocked).length;
+  const resolvedCount = logs.filter(isFraudResolved).length;
 
   return (
     <div className="space-y-6">
@@ -83,13 +126,20 @@ export const FraudMonitorPage: React.FC = () => {
           <div>
             <PastelBadge tone="peach">
               <ShieldAlert className="h-3.5 w-3.5" />
-              <span>Keamanan &amp; Anti-Fraud</span>
+              <span>
+                {pickLocale(locale, 'Keamanan & Anti-Fraud', 'Security & Anti-Fraud', 'الأمان ومكافحة الاحتيال')}
+              </span>
             </PastelBadge>
             <h1 className="mt-2 text-2xl font-extrabold text-[#2A261E]">
-              Fraud Control Monitor
+              {pickLocale(locale, 'Fraud Control Monitor', 'Fraud Control Monitor', 'مراقبة ومكافحة الاحتيال')}
             </h1>
             <p className="mt-1 text-sm text-[#6F685A]">
-              Pemantauan anomali Device Fingerprint, percobaan NIK ganda, dan kontrol buka blokir khusus Super Admin.
+              {pickLocale(
+                locale,
+                'Pemantauan anomali Device Fingerprint, percobaan NIK ganda, dan kontrol buka blokir khusus Super Admin.',
+                'Monitor Device Fingerprint anomalies, duplicate ID attempts, and Super Admin unblock controls.',
+                'مراقبة شذوذ بصمة الجهاز ومحاولات تكرار الهوية والتحكم في رفع الحظر للمشرف العام.'
+              )}
             </p>
           </div>
 
@@ -100,22 +150,28 @@ export const FraudMonitorPage: React.FC = () => {
             className="inline-flex items-center gap-1.5 rounded-full border border-[#E4DEC9] bg-white px-4 py-2 text-xs font-bold text-[#2A261E]"
           >
             <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />
-            Segarkan
+            {pickLocale(locale, 'Segarkan', 'Refresh', 'تحديث')}
           </button>
         </div>
 
         {/* Summary KPI Pills */}
         <div className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-3">
           <div className="rounded-2xl border border-[#E4DEC9] bg-white p-4">
-            <p className="text-xs font-semibold text-[#6F685A]">Total Log Anomali</p>
+            <p className="text-xs font-semibold text-[#6F685A]">
+              {pickLocale(locale, 'Total Log Anomali', 'Total Anomaly Logs', 'إجمالي سجلات الشذوذ')}
+            </p>
             <p className="mt-1 text-2xl font-extrabold text-[#2A261E]">{logs.length}</p>
           </div>
           <div className="rounded-2xl border border-[#F6CCB9] bg-[#FCE8DF]/60 p-4">
-            <p className="text-xs font-semibold text-[#9E4221]">Status Blocked</p>
+            <p className="text-xs font-semibold text-[#9E4221]">
+              {pickLocale(locale, 'Status Blocked', 'Blocked Status', 'الحالة: محظور')}
+            </p>
             <p className="mt-1 text-2xl font-extrabold text-[#9E4221]">{blockedCount}</p>
           </div>
           <div className="rounded-2xl border border-[#BCEAD3] bg-[#DFF5EA]/60 p-4">
-            <p className="text-xs font-semibold text-[#0F6B46]">Status Resolved</p>
+            <p className="text-xs font-semibold text-[#0F6B46]">
+              {pickLocale(locale, 'Status Resolved', 'Resolved Status', 'الحالة: تم الحل')}
+            </p>
             <p className="mt-1 text-2xl font-extrabold text-[#0F6B46]">{resolvedCount}</p>
           </div>
         </div>
@@ -140,14 +196,14 @@ export const FraudMonitorPage: React.FC = () => {
           <table className="w-full text-left text-xs">
             <thead>
               <tr className="border-b border-[#E4DEC9] text-[#6F685A]">
-                <th className="pb-3 font-semibold">Device Fingerprint</th>
-                <th className="pb-3 font-semibold">IP Address</th>
-                <th className="pb-3 font-semibold">NIK Percobaan</th>
-                <th className="pb-3 font-semibold">Event Type</th>
-                <th className="pb-3 font-semibold">Risk Score</th>
-                <th className="pb-3 font-semibold">Status</th>
-                <th className="pb-3 font-semibold">Waktu</th>
-                <th className="pb-3 text-right font-semibold">Aksi</th>
+                <th className="pb-3 font-semibold">{pickLocale(locale, 'Device Fingerprint', 'Device Fingerprint', 'بصمة الجهاز')}</th>
+                <th className="pb-3 font-semibold">{pickLocale(locale, 'IP Address', 'IP Address', 'عنوان IP')}</th>
+                <th className="pb-3 font-semibold">{pickLocale(locale, 'NIK Percobaan', 'Attempted ID', 'رقم الهوية المحاول')}</th>
+                <th className="pb-3 font-semibold">{pickLocale(locale, 'Event Type', 'Event Type', 'نوع الحدث')}</th>
+                <th className="pb-3 font-semibold">{pickLocale(locale, 'Risk Score', 'Risk Score', 'درجة المخاطرة')}</th>
+                <th className="pb-3 font-semibold">{pickLocale(locale, 'Status', 'Status', 'الحالة')}</th>
+                <th className="pb-3 font-semibold">{pickLocale(locale, 'Waktu', 'Time', 'الوقت')}</th>
+                <th className="pb-3 text-end font-semibold">{pickLocale(locale, 'Aksi', 'Action', 'الإجراء')}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-[#E4DEC9]/60">
@@ -155,39 +211,53 @@ export const FraudMonitorPage: React.FC = () => {
                 <tr>
                   <td colSpan={8} className="py-8 text-center text-[#6F685A]">
                     <Fingerprint className="mx-auto mb-1.5 h-6 w-6 text-[#8A6100]" />
-                    Tidak ada log kecurangan yang terdeteksi.
+                    {pickLocale(
+                      locale,
+                      'Tidak ada log kecurangan yang terdeteksi.',
+                      'No fraud logs detected.',
+                      'لم يتم رصد أي سجلات احتيال.'
+                    )}
                   </td>
                 </tr>
               ) : (
                 logs.map((log) => {
-                  const isBlocked = log.status.toLowerCase() === 'blocked';
+                  const isBlocked = isFraudBlocked(log);
+                  const nikValue = log.nik ?? log.attempted_nik ?? '-';
+                  const riskScore = log.risk_score ?? 0;
                   return (
                     <tr key={log.id}>
                       <td className="py-3.5 font-mono font-semibold text-[#2A261E]">
-                        {log.device_fingerprint}
+                        {log.device_fingerprint || '-'}
                       </td>
                       <td className="py-3.5 font-mono text-[#5A5346]">
-                        {log.ip_address}
+                        {log.ip_address || '-'}
                       </td>
                       <td className="py-3.5 font-mono text-[#2A261E]">
-                        {log.attempted_nik}
+                        {nikValue}
                       </td>
                       <td className="py-3.5">
                         <PastelBadge tone="lavender">
-                          {EVENT_LABELS[log.event_type] ?? log.event_type}
+                          {EVENT_LABELS[log.event_type]
+                            ? pickLocale(
+                                locale,
+                                EVENT_LABELS[log.event_type].id,
+                                EVENT_LABELS[log.event_type].en,
+                                EVENT_LABELS[log.event_type].ar
+                              )
+                            : log.event_type ?? '-'}
                         </PastelBadge>
                       </td>
                       <td className="py-3.5">
                         <span
                           className={`font-mono font-extrabold ${
-                            log.risk_score >= 80
+                            riskScore >= 80
                               ? 'text-[#9E4221]'
-                              : log.risk_score >= 50
+                              : riskScore >= 50
                                 ? 'text-[#8A6100]'
                                 : 'text-[#0F6B46]'
                           }`}
                         >
-                          {log.risk_score}
+                          {riskScore}
                         </span>
                       </td>
                       <td className="py-3.5">
@@ -207,11 +277,13 @@ export const FraudMonitorPage: React.FC = () => {
                             className="inline-flex items-center gap-1.5 rounded-full bg-[#FDE896] px-3.5 py-1.5 text-xs font-bold text-[#2A261E] hover:bg-[#F5DF8A] disabled:opacity-60 transition-colors"
                           >
                             <Unlock className="h-3.5 w-3.5" />
-                            {unblockingId === log.id ? 'Memproses...' : 'Buka Blokir (Unblock)'}
+                            {unblockingId === log.id
+                              ? pickLocale(locale, 'Memproses...', 'Processing...', 'جارٍ المعالجة...')
+                              : pickLocale(locale, 'Buka Blokir (Unblock)', 'Unblock', 'رفع الحظر')}
                           </button>
                         ) : (
                           <span className="text-[11px] font-semibold text-[#0F6B46]">
-                            Selesai
+                            {pickLocale(locale, 'Selesai', 'Resolved', 'تم الحل')}
                           </span>
                         )}
                       </td>

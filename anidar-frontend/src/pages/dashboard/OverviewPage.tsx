@@ -22,7 +22,7 @@ import {
 } from 'lucide-react';
 import { api } from '../../lib/api';
 import { useAuthStore } from '../../store/authStore';
-import { useLangStore } from '../../store/langStore';
+import { pickLocale, useLangStore, type AppLocale } from '../../store/langStore';
 import { KabahBadge, PastelBadge, RankBadge } from '../../components/VeylixBadges';
 import { AnimatedIDR } from '../../components/VeylixMotion';
 import { formatDateTime, formatIDR, RANK_LABELS } from '../../lib/format';
@@ -34,13 +34,15 @@ import type {
   DPBonusHistoryItem,
 } from '../../types/api';
 
-const WorldTimeBanner: React.FC<{ isEn: boolean }> = ({ isEn }) => {
+const WorldTimeBanner: React.FC<{ locale: AppLocale }> = ({ locale }) => {
   const [now, setNow] = useState(() => new Date());
 
   useEffect(() => {
     const timer = setInterval(() => setNow(new Date()), 1000);
     return () => clearInterval(timer);
   }, []);
+
+  const dateLocale = pickLocale(locale, 'id-ID', 'en-GB', 'ar-SA');
 
   const formatZone = (tz: string) => {
     const time = new Intl.DateTimeFormat('en-GB', {
@@ -50,7 +52,7 @@ const WorldTimeBanner: React.FC<{ isEn: boolean }> = ({ isEn }) => {
       second: '2-digit',
       hour12: false,
     }).format(now);
-    const date = new Intl.DateTimeFormat(isEn ? 'en-GB' : 'id-ID', {
+    const date = new Intl.DateTimeFormat(dateLocale, {
       timeZone: tz,
       weekday: 'short',
       day: '2-digit',
@@ -66,22 +68,22 @@ const WorldTimeBanner: React.FC<{ isEn: boolean }> = ({ isEn }) => {
 
   const zones = [
     {
-      city: 'Jakarta (WIB)',
-      sub: 'UTC+7 • Indonesia',
+      city: pickLocale(locale, 'Jakarta (WIB)', 'Jakarta (WIB)', 'جاكرتا (WIB)'),
+      sub: pickLocale(locale, 'UTC+7 • Indonesia', 'UTC+7 • Indonesia', 'UTC+7 • إندونيسيا'),
       time: jkt.time,
       date: jkt.date,
       tone: 'bg-[#E3F0FB] text-[#1B5E91] border-[#C5E0F6]',
     },
     {
-      city: isEn ? 'Makkah Al-Mukarramah' : 'Mekkah Al-Mukarramah',
-      sub: 'UTC+3 • Saudi Arabia',
+      city: pickLocale(locale, 'Mekkah Al-Mukarramah', 'Makkah Al-Mukarramah', 'مكة المكرمة'),
+      sub: pickLocale(locale, 'UTC+3 • Saudi Arabia', 'UTC+3 • Saudi Arabia', 'UTC+3 • المملكة العربية السعودية'),
       time: makkah.time,
       date: makkah.date,
       tone: 'bg-[#FDF2C5] text-[#8A6100] border-[#F5DF8A]',
     },
     {
-      city: isEn ? 'Madinah Al-Munawwarah' : 'Madinah Al-Munawwarah',
-      sub: 'UTC+3 • Saudi Arabia',
+      city: pickLocale(locale, 'Madinah Al-Munawwarah', 'Madinah Al-Munawwarah', 'المدينة المنورة'),
+      sub: pickLocale(locale, 'UTC+3 • Saudi Arabia', 'UTC+3 • Saudi Arabia', 'UTC+3 • المملكة العربية السعودية'),
       time: madinah.time,
       date: madinah.date,
       tone: 'bg-[#DFF5EA] text-[#0F6B46] border-[#BCEAD3]',
@@ -122,43 +124,63 @@ const FIVE_POS_RULES = [
   {
     pos: 'Pos 1',
     label: 'Tabungan Umroh Jamaah',
+    labelEn: 'Pilgrim Umrah Savings',
+    labelAr: 'مدخرات العمرة للمعتمر',
     amountText: 'Rp 100.000',
     note: 'Tetap per DP (Masuk tabungan virtual)',
+    noteEn: 'Fixed per DP (Virtual savings account)',
+    noteAr: 'مبلغ ثابت لكل عربون (في حساب الادخار الافتراضي)',
     tone: 'mint' as const,
   },
   {
     pos: 'Pos 2',
     label: 'Merchandise Starter Kit',
+    labelEn: 'Starter Kit Merchandise',
+    labelAr: 'حقيبة المستلزمات الترحيبية',
     amountText: 'Rp 200.000 – Rp 350.000',
     note: 'Dinamis (tergantung upgrade G3–G5)',
+    noteEn: 'Dynamic (depends on G3–G5 rank upgrade)',
+    noteAr: 'متغير (حسب ترقية الأجيال G3–G5)',
     tone: 'ice' as const,
   },
   {
     pos: 'Pos 3',
     label: 'Cadangan Reward Pool',
+    labelEn: 'Reward Pool Reserve',
+    labelAr: 'احتياطي صندوق المكافآت',
     amountText: 'Rp 50.000',
     note: 'Tetap + buffer bila upline terputus',
+    noteEn: 'Fixed + buffer when upline is unlinked',
+    noteAr: 'مبلغ ثابت + احتياطي عند انقطاع الراعي الأعلى',
     tone: 'lavender' as const,
   },
   {
     pos: 'Pos 4',
     label: 'Ujroh Sponsor Langsung (G1)',
+    labelEn: 'Direct Sponsor Ujroh (G1)',
+    labelAr: 'أجرة الراعي المباشر (G1)',
     amountText: 'Rp 250.000',
     note: 'Tetap untuk pengajak langsung',
+    noteEn: 'Fixed for direct referrer',
+    noteAr: 'ثابت للمُحيل المباشر',
     tone: 'amber' as const,
   },
   {
     pos: 'Pos 5',
     label: 'Royalti Upline (G2–G5)',
+    labelEn: 'Upline Royalty (G2–G5)',
+    labelAr: 'مكافأة الأجيال العليا (G2–G5)',
     amountText: 'Rp 250.000 – Rp 400.000',
     note: 'G2 100k; G3–G5 50k (100k jika ≥ KD/M/ME)',
+    noteEn: 'G2 100k; G3–G5 50k (100k if ≥ KD/M/ME)',
+    noteAr: 'G2: 100k؛ G3–G5: 50k (100k إذا كان ≥ KD/M/ME)',
     tone: 'peach' as const,
   },
 ];
 
 export const OverviewPage: React.FC = () => {
   const { user, agent } = useAuthStore();
-  const isEn = useLangStore((s) => s.locale === 'en');
+  const locale = useLangStore((s) => s.locale);
   const [dashboard, setDashboard] = useState<AgentDashboardData | null>(null);
   const [copied, setCopied] = useState(false);
 
@@ -257,7 +279,7 @@ export const OverviewPage: React.FC = () => {
   if (isAdminIt) {
     return (
       <div className="space-y-6">
-        <WorldTimeBanner isEn={isEn} />
+        <WorldTimeBanner locale={locale} />
         <section className="veylix-card p-6 sm:p-8">
           <div className="flex flex-wrap items-center justify-between gap-4">
             <div>
@@ -266,19 +288,29 @@ export const OverviewPage: React.FC = () => {
                 <span>IT Infrastructure • ADMIN_IT</span>
               </PastelBadge>
               <h1 className="mt-3 text-2xl font-extrabold tracking-tight text-[#2A261E]">
-                {isEn ? 'IT, WAF & Database Command Center' : 'Pusat Kendali IT, WAF & Database'}
+                {pickLocale(
+                  locale,
+                  'Pusat Kendali IT, WAF & Database',
+                  'IT, WAF & Database Command Center',
+                  'مركز قيادة تقنية المعلومات وجدار الحماية وقاعدة البيانات'
+                )}
               </h1>
               <p className="mt-1 text-sm text-[#6F685A]">
-                {isEn
-                  ? 'Monitor real-time server telemetry, WAF/DDoS threats, user activity logs, and PostgreSQL CRUD.'
-                  : 'Pantau telemetri server real-time, ancaman WAF/DDoS, log aktivitas pengguna, dan CRUD PostgreSQL.'}
+                {pickLocale(
+                  locale,
+                  'Pantau telemetri server real-time, ancaman WAF/DDoS, log aktivitas pengguna, dan CRUD PostgreSQL.',
+                  'Monitor real-time server telemetry, WAF/DDoS threats, user activity logs, and PostgreSQL CRUD.',
+                  'راقب قياسات الخادم الفورية، وتهديدات WAF/DDoS، وسجلات نشاط المستخدمين، وإدارة PostgreSQL.'
+                )}
               </p>
             </div>
             <Link
               to="/admin/it"
               className="inline-flex items-center gap-2 rounded-2xl bg-[#2A261E] px-5 py-3 text-xs font-bold text-[#FDE896] hover:scale-[1.01] transition-transform"
             >
-              <span>{isEn ? 'Open Admin IT Center' : 'Buka Pusat Admin IT'}</span>
+              <span>
+                {pickLocale(locale, 'Buka Pusat Admin IT', 'Open Admin IT Center', 'فتح مركز تقنية المعلومات')}
+              </span>
               <ArrowUpRight className="h-4 w-4" />
             </Link>
           </div>
@@ -290,7 +322,7 @@ export const OverviewPage: React.FC = () => {
   if (isAdminView) {
     return (
       <div className="space-y-6">
-        <WorldTimeBanner isEn={isEn} />
+        <WorldTimeBanner locale={locale} />
         {/* Admin Hero */}
         <section className="veylix-card p-6 sm:p-8">
           <div className="flex flex-wrap items-center justify-between gap-4">
@@ -300,19 +332,29 @@ export const OverviewPage: React.FC = () => {
                 <span>Command Center • {user?.role?.toUpperCase()}</span>
               </PastelBadge>
               <h1 className="mt-3 text-2xl font-extrabold tracking-tight text-[#2A261E]">
-                {isEn ? 'Anidar Travel Ecosystem Overview' : 'Ringkasan Ekosistem Anidar Travel'}
+                {pickLocale(
+                  locale,
+                  'Ringkasan Ekosistem Anidar Travel',
+                  'Anidar Travel Ecosystem Overview',
+                  'نظرة عامة على منظومة أنيدار ترافل'
+                )}
               </h1>
               <p className="mt-1 text-sm text-[#6F685A]">
-                {isEn
-                  ? 'Monitor incoming DP flow, 5-Post Zero-Deficit distribution, and Syariah finance approvals.'
-                  : 'Pantau arus DP masuk, distribusi 5 Pos Zero-Deficit, dan persetujuan keuangan Syariah.'}
+                {pickLocale(
+                  locale,
+                  'Pantau arus DP masuk, distribusi 5 Pos Zero-Deficit, dan persetujuan keuangan Syariah.',
+                  'Monitor incoming DP flow, 5-Post Zero-Deficit distribution, and Syariah finance approvals.',
+                  'راقب تدفق العربون الوارد وتوزيع البنود الخمسة دون عجز واعتمادات المالية الشرعية.'
+                )}
               </p>
             </div>
             <Link
               to="/admin/finance"
               className="inline-flex items-center gap-2 rounded-2xl bg-[#2A261E] px-5 py-3 text-xs font-bold text-[#FDE896] hover:scale-[1.01] transition-transform"
             >
-              <span>{isEn ? 'Open Finance Queue' : 'Buka Antrean Finance'}</span>
+              <span>
+                {pickLocale(locale, 'Buka Antrean Finance', 'Open Finance Queue', 'فتح قائمة المالية')}
+              </span>
               <ArrowUpRight className="h-4 w-4" />
             </Link>
           </div>
@@ -375,13 +417,25 @@ export const OverviewPage: React.FC = () => {
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
               <h2 className="text-base font-bold text-[#2A261E]">
-                Ringkasan 5 Pos Zero-Deficit (Per DP Rp 1.000.000)
+                {pickLocale(
+                  locale,
+                  'Ringkasan 5 Pos Zero-Deficit (Per DP Rp 1.000.000)',
+                  '5-Post Zero-Deficit Summary (Per DP Rp 1,000,000)',
+                  'ملخص البنود الخمسة دون عجز (لكل عربون 1,000,000 روبية)'
+                )}
               </h2>
               <p className="mt-0.5 text-xs text-[#6F685A]">
-                Aturan resmi pemecahan Rp 1.000.000: total selalu tepat 100% tanpa defisit.
+                {pickLocale(
+                  locale,
+                  'Aturan resmi pemecahan Rp 1.000.000: total selalu tepat 100% tanpa defisit.',
+                  'Official Rp 1,000,000 split rule: total is always exactly 100% with zero deficit.',
+                  'القاعدة الرسمية لتوزيع 1,000,000 روبية: المجموع دائماً 100% بدقة دون أي عجز.'
+                )}
               </p>
             </div>
-            <PastelBadge tone="mint">100% Seimbang (Rp 1.000.000)</PastelBadge>
+            <PastelBadge tone="mint">
+              {pickLocale(locale, '100% Seimbang (Rp 1.000.000)', '100% Balanced (Rp 1,000,000)', 'متوازن 100% (Rp 1,000,000)')}
+            </PastelBadge>
           </div>
           <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5">
             {FIVE_POS_RULES.map((pos) => (
@@ -389,11 +443,15 @@ export const OverviewPage: React.FC = () => {
                 key={pos.pos}
                 className="rounded-2xl border border-[#E4DEC9] bg-white p-4"
               >
-                <PastelBadge tone={pos.tone}>{pos.pos}: {pos.label}</PastelBadge>
+                <PastelBadge tone={pos.tone}>
+                  {pos.pos}: {pickLocale(locale, pos.label, pos.labelEn, pos.labelAr)}
+                </PastelBadge>
                 <p className="mt-3 text-base font-extrabold text-[#2A261E]">
                   {pos.amountText}
                 </p>
-                <p className="mt-1 text-[11px] text-[#6F685A]">{pos.note}</p>
+                <p className="mt-1 text-[11px] text-[#6F685A]">
+                  {pickLocale(locale, pos.note, pos.noteEn, pos.noteAr)}
+                </p>
               </div>
             ))}
           </div>
@@ -676,13 +734,13 @@ export const OverviewPage: React.FC = () => {
   // Member / Agent / Jamaah View
   return (
     <div className="space-y-6">
-      <WorldTimeBanner isEn={isEn} />
+      <WorldTimeBanner locale={locale} />
       {/* Greeting + Badges */}
       <section className="veylix-card p-6 sm:p-7">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div>
             <p className="text-xs font-semibold uppercase tracking-wider text-[#6F685A]">
-              Assalamu&apos;alaikum,
+              {pickLocale(locale, "Assalamu'alaikum,", "Assalamu'alaikum,", 'السلام عليكم،')}
             </p>
             <h1 className="mt-1 text-2xl font-extrabold tracking-tight text-[#2A261E]">
               {dashboard?.name ?? user?.name ?? 'Mitra Anidar'}
@@ -699,7 +757,7 @@ export const OverviewPage: React.FC = () => {
               className="inline-flex items-center gap-1.5 rounded-full bg-[#FDE896] px-4 py-2 text-xs font-bold text-[#2A261E] shadow-xs hover:bg-[#f9df75]"
             >
               <CreditCard className="h-3.5 w-3.5" />
-              {isEn ? 'Pay Umrah DP' : 'Bayar DP Umroh'}
+              {pickLocale(locale, 'Bayar DP Umroh', 'Pay Umrah DP', 'دفع عربون العمرة')}
             </Link>
             <Link
               to="/disbursement"
@@ -707,8 +765,8 @@ export const OverviewPage: React.FC = () => {
             >
               <Wallet className="h-3.5 w-3.5" />
               {hasCompletedUmrah
-                ? (isEn ? 'Withdraw Ujroh 24/7' : 'Tarik Ujroh 24/7')
-                : (isEn ? 'Convert to Savings' : 'Konversi Tabungan')}
+                ? pickLocale(locale, 'Tarik Ujroh 24/7', 'Withdraw Ujroh 24/7', 'سحب الأجرة 24/7')
+                : pickLocale(locale, 'Konversi Tabungan', 'Convert to Savings', 'تحويل إلى الادخار')}
             </Link>
           </div>
         </div>
@@ -718,7 +776,9 @@ export const OverviewPage: React.FC = () => {
       <section className="grid grid-cols-1 gap-4 md:grid-cols-3">
         <div className="veylix-card p-5">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold text-[#6F685A]">Saldo Dompet Ujroh</span>
+            <span className="text-xs font-semibold text-[#6F685A]">
+              {pickLocale(locale, 'Saldo Dompet Ujroh', 'Ujroh Wallet Balance', 'رصيد محفظة الأجرة')}
+            </span>
             <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#DFF5EA] text-[#0F6B46]">
               <Wallet className="h-4.5 w-4.5" />
             </div>
@@ -728,14 +788,26 @@ export const OverviewPage: React.FC = () => {
           </p>
           <p className="mt-1 text-xs text-[#6F685A]">
             {hasCompletedUmrah
-              ? 'Siap dicairkan 24/7 ke rekening terdaftar'
-              : 'Dapat dikonversi ke Tabungan Umroh Anda'}
+              ? pickLocale(
+                  locale,
+                  'Siap dicairkan 24/7 ke rekening terdaftar',
+                  'Ready to withdraw 24/7 to registered bank',
+                  'جاهز للسحب على مدار الساعة إلى حسابك البنكي'
+                )
+              : pickLocale(
+                  locale,
+                  'Dapat dikonversi ke Tabungan Umroh Anda',
+                  'Can be converted to your Umrah Savings',
+                  'يمكن تحويله إلى مدخرات العمرة الخاصة بك'
+                )}
           </p>
         </div>
 
         <div className="veylix-card p-5">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold text-[#6F685A]">Saldo Tabungan Umroh</span>
+            <span className="text-xs font-semibold text-[#6F685A]">
+              {pickLocale(locale, 'Saldo Tabungan Umroh', 'Umrah Savings Balance', 'رصيد مدخرات العمرة')}
+            </span>
             <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#E3F0FB] text-[#1B5E91]">
               <PiggyBank className="h-4.5 w-4.5" />
             </div>
@@ -744,13 +816,20 @@ export const OverviewPage: React.FC = () => {
             <AnimatedIDR value={savingsBalance} />
           </p>
           <p className="mt-1 text-xs text-[#6F685A]">
-            Akumulasi alokasi tabungan virtual & konversi ujroh
+            {pickLocale(
+              locale,
+              'Akumulasi alokasi tabungan virtual & konversi ujroh',
+              'Accumulated virtual savings allocation & ujroh conversion',
+              'تراكم مخصصات الادخار الافتراضي وتحويلات الأجرة'
+            )}
           </p>
         </div>
 
         <div className="veylix-card p-5">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold text-[#6F685A]">Kode Referral Syiar</span>
+            <span className="text-xs font-semibold text-[#6F685A]">
+              {pickLocale(locale, 'Kode Referral Syiar', 'Syiar Referral Code', 'رمز إحالة الدعوة')}
+            </span>
             <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#FDF2C5] text-[#8A6100]">
               <Layers className="h-4.5 w-4.5" />
             </div>
@@ -765,11 +844,18 @@ export const OverviewPage: React.FC = () => {
               className="inline-flex items-center gap-1 rounded-xl bg-[#EAE4D6] px-2.5 py-1 text-xs font-bold text-[#2A261E] hover:bg-[#FDE896]"
             >
               {copied ? <Check className="h-3.5 w-3.5 text-[#0F6B46]" /> : <Copy className="h-3.5 w-3.5" />}
-              <span>{copied ? 'Tersalin' : 'Salin'}</span>
+              <span>
+                {copied
+                  ? pickLocale(locale, 'Tersalin', 'Copied', 'تم النسخ')
+                  : pickLocale(locale, 'Salin', 'Copy', 'نسخ')}
+              </span>
             </button>
           </div>
           <p className="mt-2 text-xs text-[#6F685A]">
-            Total Syiar Langsung: <span className="font-bold text-[#2A261E]">{totalDirect} Jamaah</span>
+            {pickLocale(locale, 'Total Syiar Langsung:', 'Total Direct Referrals:', 'إجمالي الإحالات المباشرة:')}{' '}
+            <span className="font-bold text-[#2A261E]">
+              {totalDirect} {pickLocale(locale, 'Jamaah', 'Pilgrims', 'معتمر')}
+            </span>
           </p>
         </div>
       </section>

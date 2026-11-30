@@ -91,7 +91,7 @@ export const LogisticsOrdersPage: React.FC = () => {
 
   const openUpdateModal = (order: ShopOrder) => {
     setEditingOrder(order);
-    const normalizedStatus = order.shipping_status.toLowerCase();
+    const normalizedStatus = (order.shipping_status ?? '').toLowerCase();
     if (
       normalizedStatus === 'delivered' ||
       normalizedStatus === 'shipped' ||
@@ -101,7 +101,7 @@ export const LogisticsOrdersPage: React.FC = () => {
     } else {
       setShippingStatus('processing');
     }
-    setCourier(order.courier || 'JNE');
+    setCourier(order.courier_name || order.courier || 'JNE');
     setTrackingNumber(order.tracking_number || '');
     setError(null);
     setSuccessMsg(null);
@@ -149,25 +149,26 @@ export const LogisticsOrdersPage: React.FC = () => {
   const filteredOrders = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     return orders.filter((o) => {
+      const status = (o.shipping_status ?? '').toLowerCase();
       const matchStatus =
-        statusFilter === 'all' || o.shipping_status.toLowerCase() === statusFilter;
+        statusFilter === 'all' || status === statusFilter;
       const matchQuery =
         !q ||
-        o.order_no.toLowerCase().includes(q) ||
-        (o.customer_name ?? '').toLowerCase().includes(q) ||
+        (o.order_no ?? '').toLowerCase().includes(q) ||
+        (o.user?.name ?? o.customer_name ?? '').toLowerCase().includes(q) ||
         (o.tracking_number ?? '').toLowerCase().includes(q);
       return matchStatus && matchQuery;
     });
   }, [orders, statusFilter, searchQuery]);
 
   const processingCount = orders.filter(
-    (o) => o.shipping_status.toLowerCase() === 'processing'
+    (o) => (o.shipping_status ?? '').toLowerCase() === 'processing'
   ).length;
   const shippedCount = orders.filter(
-    (o) => o.shipping_status.toLowerCase() === 'shipped'
+    (o) => (o.shipping_status ?? '').toLowerCase() === 'shipped'
   ).length;
   const deliveredCount = orders.filter(
-    (o) => o.shipping_status.toLowerCase() === 'delivered'
+    (o) => (o.shipping_status ?? '').toLowerCase() === 'delivered'
   ).length;
 
   return (

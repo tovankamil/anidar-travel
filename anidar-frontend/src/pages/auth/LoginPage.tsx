@@ -1,17 +1,16 @@
 import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Sparkles, Lock, User, ArrowRight, AlertCircle, Globe } from 'lucide-react';
+import { Sparkles, Lock, User, ArrowRight, AlertCircle } from 'lucide-react';
 import { useAuthStore } from '../../store/authStore';
-import { useLangStore } from '../../store/langStore';
+import { pickLocale, useLangStore } from '../../store/langStore';
+import { LanguageSwitcher } from '../../components/LanguageSwitcher';
 
 export const LoginPage: React.FC = () => {
   const navigate = useNavigate();
   const { login, isLoading, error, clearError } = useAuthStore();
-  const { locale, setLocale } = useLangStore();
+  const { locale } = useLangStore();
   const [identifier, setIdentifier] = useState('');
   const [password, setPassword] = useState('');
-
-  const isEn = locale === 'en';
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -53,12 +52,15 @@ export const LoginPage: React.FC = () => {
             <Sparkles className="h-7 w-7" />
           </div>
           <h1 className="text-2xl font-extrabold tracking-tight text-[#FBF9F4] drop-shadow-sm">
-            Anidar Travel
+            {pickLocale(locale, 'Anidar Travel', 'Anidar Travel', 'أنيدار ترافل')}
           </h1>
           <p className="mt-1 text-sm font-medium text-[#FDE896]/90 drop-shadow-sm">
-            {isEn
-              ? 'Smart Shariah Umroh & Agency FinTech Ecosystem'
-              : 'Ekosistem Pintar Keagenan Umroh Syariah'}
+            {pickLocale(
+              locale,
+              'Ekosistem Pintar Keagenan Umroh Syariah',
+              'Smart Shariah Umroh & Agency FinTech Ecosystem',
+              'المنظومة الذكية لوكالات العمرة والتمويل الإسلامي'
+            )}
           </p>
         </div>
 
@@ -66,44 +68,19 @@ export const LoginPage: React.FC = () => {
           <div className="flex items-start justify-between gap-3">
             <div>
               <h2 className="text-lg font-bold text-[#2A261E]">
-                {isEn ? 'Sign In to Portal' : 'Masuk ke Portal'}
+                {pickLocale(locale, 'Masuk ke Portal', 'Sign In to Portal', 'تسجيل الدخول إلى البوابة')}
               </h2>
               <p className="mt-1 text-xs text-[#6F685A]">
-                {isEn
-                  ? 'Use your registered email or WhatsApp number.'
-                  : 'Gunakan email atau nomor WhatsApp terdaftar Anda.'}
+                {pickLocale(
+                  locale,
+                  'Gunakan email atau nomor WhatsApp terdaftar Anda.',
+                  'Use your registered email or WhatsApp number.',
+                  'استخدم بريدك الإلكتروني أو رقم واتساب المسجل.'
+                )}
               </p>
             </div>
 
-            <div
-              role="group"
-              aria-label="Language switcher"
-              className="inline-flex shrink-0 items-center rounded-full border border-[#E4DEC9] bg-[#EFECE3] p-0.5 text-[11px] font-bold"
-            >
-              <Globe className="ml-1.5 mr-1 h-3.5 w-3.5 text-[#8A6100]" />
-              <button
-                type="button"
-                onClick={() => setLocale('id')}
-                className={`rounded-full px-2.5 py-1 transition ${
-                  !isEn
-                    ? 'bg-[#2A261E] text-[#FDE896] shadow-xs'
-                    : 'text-[#6F685A] hover:text-[#2A261E]'
-                }`}
-              >
-                ID
-              </button>
-              <button
-                type="button"
-                onClick={() => setLocale('en')}
-                className={`rounded-full px-2.5 py-1 transition ${
-                  isEn
-                    ? 'bg-[#2A261E] text-[#FDE896] shadow-xs'
-                    : 'text-[#6F685A] hover:text-[#2A261E]'
-                }`}
-              >
-                EN
-              </button>
-            </div>
+            <LanguageSwitcher />
           </div>
 
           {error && (
@@ -119,10 +96,10 @@ export const LoginPage: React.FC = () => {
                 htmlFor="login-identifier"
                 className="mb-1.5 block text-xs font-semibold text-[#2A261E]"
               >
-                {isEn ? 'Email or Phone Number' : 'Email atau Nomor HP'}
+                {pickLocale(locale, 'Email atau Nomor HP', 'Email or Phone Number', 'البريد الإلكتروني أو رقم الجوال')}
               </label>
               <div className="relative">
-                <User className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#6F685A]" />
+                <User className="pointer-events-none absolute start-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#6F685A]" />
                 <input
                   id="login-identifier"
                   name="identifier"
@@ -131,7 +108,7 @@ export const LoginPage: React.FC = () => {
                   value={identifier}
                   onChange={(e) => setIdentifier(e.target.value)}
                   placeholder="partner@anidartravel.id / 0812..."
-                  className="veylix-input w-full py-2.5 pl-10 pr-4 text-sm"
+                  className="veylix-input w-full py-2.5 ps-10 pe-4 text-sm"
                 />
               </div>
             </div>
@@ -141,10 +118,10 @@ export const LoginPage: React.FC = () => {
                 htmlFor="login-password"
                 className="mb-1.5 block text-xs font-semibold text-[#2A261E]"
               >
-                {isEn ? 'Password' : 'Kata Sandi'}
+                {pickLocale(locale, 'Kata Sandi', 'Password', 'كلمة المرور')}
               </label>
               <div className="relative">
-                <Lock className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#6F685A]" />
+                <Lock className="pointer-events-none absolute start-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#6F685A]" />
                 <input
                   id="login-password"
                   name="password"
@@ -152,8 +129,13 @@ export const LoginPage: React.FC = () => {
                   required
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
-                  placeholder={isEn ? 'Minimum 8 characters' : 'Minimal 8 karakter'}
-                  className="veylix-input w-full py-2.5 pl-10 pr-4 text-sm"
+                  placeholder={pickLocale(
+                    locale,
+                    'Minimal 8 karakter',
+                    'Minimum 8 characters',
+                    '8 أحرف على الأقل'
+                  )}
+                  className="veylix-input w-full py-2.5 ps-10 pe-4 text-sm"
                 />
               </div>
             </div>
@@ -165,24 +147,25 @@ export const LoginPage: React.FC = () => {
             >
               <span>
                 {isLoading
-                  ? isEn
-                    ? 'Signing in...'
-                    : 'Memproses...'
-                  : isEn
-                    ? 'Sign In Now'
-                    : 'Masuk Sekarang'}
+                  ? pickLocale(locale, 'Memproses...', 'Signing in...', 'جارٍ تسجيل الدخول...')
+                  : pickLocale(locale, 'Masuk Sekarang', 'Sign In Now', 'دخول الآن')}
               </span>
-              <ArrowRight className="h-4 w-4" />
+              <ArrowRight className="h-4 w-4 rtl:rotate-180" />
             </button>
           </form>
 
           <p className="mt-6 text-center text-xs text-[#6F685A]">
-            {isEn ? 'Not a partner or jamaah yet?' : 'Belum menjadi mitra atau jamaah?'}{' '}
+            {pickLocale(
+              locale,
+              'Belum menjadi mitra atau jamaah?',
+              'Not a partner or jamaah yet?',
+              'لست شريكاً أو معتمراً بعد؟'
+            )}{' '}
             <Link
               to="/register"
               className="font-bold text-[#8A6100] underline decoration-[#D9A404]/50 underline-offset-4"
             >
-              {isEn ? 'Register Partnership' : 'Daftar Kemitraan'}
+              {pickLocale(locale, 'Daftar Kemitraan', 'Register Partnership', 'تسجيل شراكة جديدة')}
             </Link>
           </p>
         </div>

@@ -19,7 +19,7 @@ import {
 import { jsPDF } from 'jspdf';
 import { api, extractErrorMessage } from '../../lib/api';
 import { useAuthStore } from '../../store/authStore';
-import { useLangStore } from '../../store/langStore';
+import { pickLocale, useLangStore } from '../../store/langStore';
 import { KabahBadge, PastelBadge } from '../../components/VeylixBadges';
 import { calculateDisbursementFee, formatDateTime, formatIDR } from '../../lib/format';
 import type { ApiEnvelope, ConvertSavingsResponse, WithdrawalItem } from '../../types/api';
@@ -154,7 +154,7 @@ const exportWithdrawalsPDF = (
 
 export const DisbursementPage: React.FC = () => {
   const { user, agent, fetchProfile } = useAuthStore();
-  const isEn = useLangStore((s) => s.locale === 'en');
+  const locale = useLangStore((s) => s.locale);
   const isAdminOrFinance = user?.role === 'super_admin' || user?.role === 'finance';
   const hasCompletedUmrah = agent?.has_completed_umrah ?? false;
   const walletBalance = agent?.wallet_balance ?? 0;
@@ -338,22 +338,25 @@ export const DisbursementPage: React.FC = () => {
                   Finance & Super Admin
                 </PastelBadge>
                 <h1 className="mt-2.5 text-2xl font-extrabold text-[#2A261E]">
-                  {isEn ? 'Partner Ujroh Disbursement Monitor' : 'Monitor Pencairan Ujroh Mitra'}
+                  {pickLocale(locale, 'Monitor Pencairan Ujroh Mitra', 'Partner Ujroh Disbursement Monitor', 'مراقبة صرف أجرة الشركاء')}
                 </h1>
                 <p className="mt-1 text-sm text-[#6F685A]">
-                  {isEn
-                    ? 'Monitor, verify, filter by date, and export PDF of all partner disbursement requests.'
-                    : 'Pantau, verifikasi, filter waktu, dan ekspor PDF pengajuan pencairan seluruh mitra.'}
+                  {pickLocale(
+                    locale,
+                    'Pantau, verifikasi, filter waktu, dan ekspor PDF pengajuan pencairan seluruh mitra.',
+                    'Monitor, verify, filter by date, and export PDF of all partner disbursement requests.',
+                    'راقب وتحقق وفلتر حسب التاريخ وصدّر ملف PDF لجميع طلبات صرف الشركاء.'
+                  )}
                 </p>
               </>
             ) : (
               <>
                 <KabahBadge hasCompletedUmrah={hasCompletedUmrah} />
                 <h1 className="mt-2.5 text-2xl font-extrabold text-[#2A261E]">
-                  {isEn ? '24/7 Ujroh Disbursement & Umrah Savings' : 'Pencairan Ujroh 24/7 & Tabungan Umroh'}
+                  {pickLocale(locale, 'Pencairan Ujroh 24/7 & Tabungan Umroh', '24/7 Ujroh Disbursement & Umrah Savings', 'صرف الأجرة 24/7 ومدخرات العمرة')}
                 </h1>
                 <p className="mt-1 text-sm text-[#6F685A]">
-                  {isEn ? 'Your Ujroh Wallet Balance:' : 'Saldo Dompet Ujroh Anda:'}{' '}
+                  {pickLocale(locale, 'Saldo Dompet Ujroh Anda:', 'Your Ujroh Wallet Balance:', 'رصيد محفظة الأجرة الخاص بك:')}{' '}
                   <strong className="text-[#2A261E]">{formatIDR(walletBalance)}</strong>
                 </p>
               </>
@@ -456,7 +459,7 @@ export const DisbursementPage: React.FC = () => {
                 disabled={loading}
                 className="flex w-full items-center justify-center gap-2 rounded-2xl bg-[#2A261E] px-5 py-3 text-xs font-bold text-[#FDE896] hover:scale-[1.01] transition-transform disabled:opacity-60"
               >
-                <span>{isEn ? 'Convert to Umrah Savings' : 'Konversi ke Tabungan Umroh'}</span>
+                <span>{pickLocale(locale, 'Konversi ke Tabungan Umroh', 'Convert to Umrah Savings', 'تحويل إلى مدخرات العمرة')}</span>
                 <ArrowRight className="h-4 w-4" />
               </button>
             </form>
@@ -563,7 +566,7 @@ export const DisbursementPage: React.FC = () => {
                 className="flex w-full items-center justify-center gap-2 rounded-2xl bg-[#2A261E] px-5 py-3 text-xs font-bold text-[#FDE896] hover:scale-[1.01] transition-transform disabled:opacity-60"
               >
                 <Wallet className="h-4 w-4" />
-                <span>{isEn ? 'Submit 24/7 Auto Disbursement' : 'Ajukan Pencairan Otomatis 24/7'}</span>
+                <span>{pickLocale(locale, 'Ajukan Pencairan Otomatis 24/7', 'Submit 24/7 Auto Disbursement', 'تقديم طلب صرف تلقائي 24/7')}</span>
               </button>
             </div>
           </form>

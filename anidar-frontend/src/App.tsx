@@ -1,8 +1,10 @@
 import React, { Suspense, lazy, useEffect } from 'react';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { useAuthStore } from './store/authStore';
+import { useLangStore } from './store/langStore';
 import { ProtectedRoute } from './components/ProtectedRoute';
 import { VeylixLayout } from './layouts/VeylixLayout';
+import { AnidarChatbot } from './components/AnidarChatbot';
 
 const LoginPage = lazy(() =>
   import('./pages/auth/LoginPage').then((m) => ({ default: m.LoginPage }))
@@ -124,6 +126,11 @@ export const AppRoutes: React.FC = () => (
 
 export function App() {
   const { accessToken, user, fetchProfile } = useAuthStore();
+  const detectLocaleFromIP = useLangStore((s) => s.detectLocaleFromIP);
+
+  useEffect(() => {
+    detectLocaleFromIP();
+  }, [detectLocaleFromIP]);
 
   useEffect(() => {
     if (accessToken && !user) {
@@ -134,6 +141,7 @@ export function App() {
   return (
     <BrowserRouter>
       <AppRoutes />
+      <AnidarChatbot />
     </BrowserRouter>
   );
 }

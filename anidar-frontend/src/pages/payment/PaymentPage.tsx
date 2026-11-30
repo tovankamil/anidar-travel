@@ -21,7 +21,7 @@ import { PastelBadge } from '../../components/VeylixBadges';
 import { SuccessMotionSeal } from '../../components/VeylixMotion';
 import { motion } from 'framer-motion';
 import { useAuthStore } from '../../store/authStore';
-import { useLangStore } from '../../store/langStore';
+import { pickLocale, useLangStore } from '../../store/langStore';
 import type {
   ApiEnvelope,
   QRISPaymentResponse,
@@ -35,7 +35,7 @@ const VA_BANKS = ['BSI', 'BCA', 'MANDIRI', 'BRI', 'BNI'] as const;
 
 export const PaymentPage: React.FC = () => {
   const { user, agent } = useAuthStore();
-  const isEn = useLangStore((s) => s.locale === 'en');
+  const locale = useLangStore((s) => s.locale);
   const [invoice, setInvoice] = useState<TransactionDPResponse | null>(null);
   const [showInvoiceModal, setShowInvoiceModal] = useState(false);
   const [method, setMethod] = useState<PaymentMethod>('va');
@@ -334,12 +334,15 @@ export const PaymentPage: React.FC = () => {
           <div>
             <PastelBadge tone="amber">Hybrid Payment Gateway</PastelBadge>
             <h1 className="mt-2 text-2xl font-extrabold text-[#2A261E]">
-              {isEn ? 'Partnership & Umrah DP Payment' : 'Pembayaran DP Kemitraan & Umroh'}
+              {pickLocale(locale, 'Pembayaran DP Kemitraan & Umroh', 'Partnership & Umrah DP Payment', 'دفع عربون الشراكة والعمرة')}
             </h1>
             <p className="mt-1 text-sm text-[#6F685A]">
-              {isEn
-                ? 'Official DP amount Rp 1,000,000 with automatic 5-Post Zero-Deficit split.'
-                : 'Nominal DP resmi Rp 1.000.000 dengan pemecahan otomatis 5 Pos Zero-Deficit.'}
+              {pickLocale(
+                locale,
+                'Nominal DP resmi Rp 1.000.000 dengan pemecahan otomatis 5 Pos Zero-Deficit.',
+                'Official DP amount Rp 1,000,000 with automatic 5-Post Zero-Deficit split.',
+                'قيمة العربون الرسمية 1,000,000 روبية مع التوزيع التلقائي على البنود الخمسة دون عجز.'
+              )}
             </p>
           </div>
 
@@ -350,7 +353,7 @@ export const PaymentPage: React.FC = () => {
               onClick={handleResetTransaction}
               className="rounded-2xl border border-[#E4DEC9] bg-white px-5 py-2.5 text-xs font-bold text-[#2A261E] hover:bg-[#EAE4D6] disabled:opacity-60"
             >
-              {isEn ? 'Create New Transaction' : 'Buat Transaksi Baru'}
+              {pickLocale(locale, 'Buat Transaksi Baru', 'Create New Transaction', 'إنشاء معاملة جديدة')}
             </button>
           )}
         </div>
@@ -475,8 +478,8 @@ export const PaymentPage: React.FC = () => {
               className="mt-4 rounded-2xl bg-[#2A261E] px-5 py-2.5 text-xs font-bold text-[#FDE896] hover:bg-[#3B362C] disabled:opacity-50"
             >
               {loading
-                ? (isEn ? 'Processing Invoice & VA...' : 'Memproses Invoice & VA...')
-                : (isEn ? `Issue Invoice & VA ${selectedBank}` : `Terbitkan Invoice & VA ${selectedBank}`)}
+                ? pickLocale(locale, 'Memproses Invoice & VA...', 'Processing Invoice & VA...', 'جارٍ معالجة الفاتورة والحساب الافتراضي...')
+                : pickLocale(locale, `Terbitkan Invoice & VA ${selectedBank}`, `Issue Invoice & VA ${selectedBank}`, `إصدار فاتورة وحساب افتراضي ${selectedBank}`)}
             </button>
 
             {vaData && (
@@ -519,8 +522,8 @@ export const PaymentPage: React.FC = () => {
                 className="rounded-2xl bg-[#2A261E] px-5 py-2.5 text-xs font-bold text-[#FDE896] hover:bg-[#3B362C] disabled:opacity-50"
               >
                 {loading
-                  ? (isEn ? 'Processing Invoice & QRIS...' : 'Memproses Invoice & QRIS...')
-                  : (isEn ? 'Issue Invoice & Dynamic QRIS' : 'Terbitkan Invoice & QRIS Dinamis')}
+                  ? pickLocale(locale, 'Memproses Invoice & QRIS...', 'Processing Invoice & QRIS...', 'جارٍ معالجة الفاتورة ورمز QRIS...')
+                  : pickLocale(locale, 'Terbitkan Invoice & QRIS Dinamis', 'Issue Invoice & Dynamic QRIS', 'إصدار فاتورة ورمز QRIS ديناميكي')}
               </button>
             </div>
 

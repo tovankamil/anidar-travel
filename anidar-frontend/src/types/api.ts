@@ -266,12 +266,16 @@ export interface PassportRecord {
 
 export interface FraudLogItem {
   id: string;
+  user_id?: string | null;
   device_fingerprint: string;
   ip_address: string;
-  attempted_nik: string;
+  nik?: string;
+  attempted_nik?: string;
   event_type: 'duplicate_nik_attempt' | 'device_limit_exceeded' | string;
   risk_score: number;
-  status: 'Blocked' | 'Resolved' | 'blocked' | 'resolved' | string;
+  is_blocked?: boolean;
+  status?: 'Blocked' | 'Resolved' | 'blocked' | 'resolved' | string;
+  reason?: string;
   details?: string;
   resolved_by?: string | null;
   resolved_at?: string | null;
@@ -311,10 +315,12 @@ export interface ShopOrder {
   user_id?: string;
   customer_name?: string;
   customer_phone?: string;
+  user?: { name?: string; phone?: string };
   shipping_address: string;
   payment_method: ShopPaymentMethod | string;
   payment_status: 'paid' | 'pending' | 'failed' | string;
   shipping_status: ShippingStatus | string;
+  courier_name?: string | null;
   courier?: string | null;
   tracking_number?: string | null;
   total_amount: number;

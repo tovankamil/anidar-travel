@@ -23,6 +23,31 @@ func NewAdminITHandler(svc service.AdminITService) *AdminITHandler {
 	return &AdminITHandler{svc: svc}
 }
 
+// GetPublicLocale detects the client's geolocation and returns the default UI locale.
+// GET /api/v1/public/locale
+func (h *AdminITHandler) GetPublicLocale(c *gin.Context) {
+	ip := c.ClientIP()
+
+	var geo utils.GeoLocation
+	if cfGeo, ok := utils.ExtractGeoFromHeaders(c); ok {
+		geo = cfGeo
+	} else {
+		geo = h.svc.ResolveClientGeo(ip)
+	}
+
+	defaultLocale := utils.LocaleForCountry(geo.CountryCode, geo.Region, geo.City)
+	resp := domain.PublicLocaleResponse{
+		IP:            ip,
+		Country:       geo.Country,
+		CountryCode:   geo.CountryCode,
+		Region:        geo.Region,
+		City:          geo.City,
+		DefaultLocale: defaultLocale,
+	}
+
+	utils.JSONSuccess(c, http.StatusOK, "Berhasil mendeteksi lokasi dan bahasa default", resp)
+}
+
 // GetTelemetry returns real-time server CPU, memory, traffic, DB pool, and WAF telemetry.
 // GET /api/v1/admin/it/telemetry
 func (h *AdminITHandler) GetTelemetry(c *gin.Context) {
