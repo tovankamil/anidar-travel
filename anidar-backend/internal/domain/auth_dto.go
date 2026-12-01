@@ -102,6 +102,45 @@ type AgentDashboardResponse struct {
 	WithdrawNotice    string    `json:"withdraw_notice,omitempty"`
 }
 
+// DirectSponsorItem represents a G1 partner directly sponsored by the authenticated agent
+type DirectSponsorItem struct {
+	AgentID           uuid.UUID `json:"agent_id"`
+	Name              string    `json:"name"`
+	Email             string    `json:"email"`
+	Phone             string    `json:"phone"`
+	ReferralCode      string    `json:"referral_code"`
+	RankCode          string    `json:"rank_code"`
+	HasCompletedUmrah bool      `json:"has_completed_umrah"`
+	Status            string    `json:"status"`
+	LegAgentsCount    int64     `json:"leg_agents_count"`
+	CreatedAt         time.Time `json:"created_at"`
+}
+
+// DirectSponsorsResponse summarizes direct G1 sponsors and total agent development across their legs
+type DirectSponsorsResponse struct {
+	TotalDirectSponsors int64               `json:"total_direct_sponsors"`
+	TotalLegAgents      int64               `json:"total_leg_agents"`
+	Sponsors            []DirectSponsorItem `json:"sponsors"`
+}
+
+// LeaderboardEntry represents a single agent ranking row on the Leader Board
+type LeaderboardEntry struct {
+	AgentID             uuid.UUID `json:"agent_id"`
+	Name                string    `json:"name"`
+	ReferralCode        string    `json:"referral_code"`
+	RankCode            string    `json:"rank_code"`
+	DirectSponsorsCount int64     `json:"direct_sponsors_count"`
+	TotalLegAgents      int64     `json:"total_leg_agents"`
+	MaxGeneration       int       `json:"max_generation"`
+}
+
+// LeaderboardResponse groups rankings for Top Sponsor, Top Leg Development, and Top Generation
+type LeaderboardResponse struct {
+	TopSponsors  []LeaderboardEntry `json:"top_sponsors"`
+	TopLegAgents []LeaderboardEntry `json:"top_leg_agents"`
+	TopGenerasi  []LeaderboardEntry `json:"top_generasi"`
+}
+
 // AgentAdminResponse represents detailed agent info for Super Admin
 type AgentAdminResponse struct {
 	AgentID           uuid.UUID  `json:"agent_id"`
@@ -121,6 +160,8 @@ type AgentAdminResponse struct {
 	UplineID          *uuid.UUID `json:"upline_id"`
 	UplineName        string     `json:"upline_name,omitempty"`
 	DirectDownlines   int64      `json:"direct_downlines"`
+	TotalLegAgents    int64      `json:"total_leg_agents"`
+	MaxGeneration     int        `json:"max_generation"`
 	CreatedAt         time.Time  `json:"created_at"`
 }
 

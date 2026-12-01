@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import {
   Plane,
   Search,
@@ -16,9 +17,15 @@ import {
   X,
   Ticket,
   ClipboardList,
+  CreditCard,
+  Landmark,
+  Copy,
+  Check,
+  Upload,
 } from 'lucide-react';
 import { api, extractErrorMessage } from '../../lib/api';
 import { formatIDR } from '../../lib/format';
+import { openMidtransSnap, type MidtransSnapResponse } from '../../lib/midtrans';
 import { PastelBadge } from '../../components/VeylixBadges';
 import { useAuthStore } from '../../store/authStore';
 import { pickLocale, useLangStore } from '../../store/langStore';
@@ -32,6 +39,15 @@ import type {
 } from '../../types/api';
 
 type ActiveTab = 'packages' | 'my_bookings' | 'admin_bookings';
+
+interface ManualInvoiceResponse {
+  invoice_no: string;
+  amount: number;
+  already_exists: boolean;
+  status?: string;
+  booking_id?: string;
+  transaction_id?: string;
+}
 
 const CATEGORY_FILTERS = [
   { value: 'ALL', label: 'Semua' },
@@ -104,6 +120,7 @@ const EMPTY_PACKAGE_FORM: AdminSavePackageRequest = {
 };
 
 export const UmrohPackagesPage: React.FC = () => {
+  const navigate = useNavigate();
   const { user, agent } = useAuthStore();
   const locale = useLangStore((s) => s.locale);
   const role = user?.role ?? 'jamaah';
@@ -130,7 +147,7 @@ export const UmrohPackagesPage: React.FC = () => {
 
   // Booking modal state
   const [bookingPkg, setBookingPkg] = useState<UmrohPackage | null>(null);
-  const [paxCount, setPaxCount] = useState<number>(1);
+  const [paxInput, setPaxInput] = useState<string>('1');
   const [useSavings, setUseSavings] = useState<boolean>(false);
   const [useUjroh, setUseUjroh] = useState<boolean>(false);
   const [bookingNotes, setBookingNotes] = useState<string>('');
@@ -148,6 +165,16 @@ export const UmrohPackagesPage: React.FC = () => {
   // Admin booking status update state
   const [statusDrafts, setStatusDrafts] = useState<Record<string, string>>({});
   const [updatingBookingId, setUpdatingBookingId] = useState<string | null>(null);
+  const [payingBookingId, setPayingBookingId] = useState<string | null>(null);
+
+  // Manual transfer invoice modal state
+  const [creatingManualInvoiceId, setCreatingManualInvoiceId] = useState<string | null>(null);
+  const [manualInvoiceBooking, setManualInvoiceBooking] = useState<UmrohBooking | null>(null);
+  const [manualInvoice, setManualInvoice] = useState<ManualInvoiceResponse | null>(null);
+  const [manualAmountInput, setManualAmountInput] = useState<string>('');
+  const [regeneratingManualInvoice, setRegeneratingManualInvoice] = useState(false);
+  const [copiedInvoiceNo, setCopiedInvoiceNo] = useState(false);
+  const [manualModalError, setManualModalError] = useState<string | null>(null);
 
   const fetchPackages = useCallback(async () => {
     setLoadingPackages(true);
@@ -204,9 +231,23 @@ export const UmrohPackagesPage: React.FC = () => {
     }
   }, [activeTab, fetchMyBookings, fetchAdminBookings, isAdminOrFinance]);
 
+  const isAlreadyAgent =
+    !isAdminOrFinance &&
+    (savingsBalance > 0 ||
+      (Boolean(agent?.rank_code) && agent?.rank_code !== 'CNPB') ||
+      Boolean(agent?.has_completed_umrah));
+
   const filteredPackages = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     return packages.filter((pkg) => {
+      if (
+        isAlreadyAgent &&
+        !isAdminOrFinance &&
+        (pkg.name.toLowerCase().includes('paket dp keagenan') ||
+          (pkg.category.toUpperCase() === 'KEAGENAN' && pkg.duration_days === 0))
+      ) {
+        return false;
+      }
       const matchesCategory =
         selectedCategory === 'ALL' ||
         pkg.category.toUpperCase() === selectedCategory.toUpperCase();
@@ -218,7 +259,7 @@ export const UmrohPackagesPage: React.FC = () => {
         pkg.hotel_madinah.toLowerCase().includes(q);
       return matchesCategory && matchesSearch;
     });
-  }, [packages, selectedCategory, searchQuery]);
+  }, [packages, selectedCategory, searchQuery, isAlreadyAgent, isAdminOrFinance, savingsBalance, agent]);
 
   const selectedTargetAgent = useMemo(
     () => adminAgents.find((a) => a.user_id === selectedTargetUserId),
@@ -229,6 +270,13 @@ export const UmrohPackagesPage: React.FC = () => {
   const effectiveWalletBalance = isAdminOrFinance
     ? (selectedTargetAgent?.wallet_balance ?? 0)
     : walletBalance;
+
+  const maxBookingSeats = Math.max(1, bookingPkg?.available_seats ?? 1);
+  const parsedPaxInput = parseInt(paxInput, 10);
+  const paxCount =
+    Number.isFinite(parsedPaxInput) && parsedPaxInput >= 1
+      ? Math.min(parsedPaxInput, maxBookingSeats)
+      : 1;
 
   // Real-time booking deduction calculation
   const bookingSummary = useMemo(() => {
@@ -259,7 +307,7 @@ export const UmrohPackagesPage: React.FC = () => {
     setErrorMsg(null);
     setSuccessMsg(null);
     setBookingPkg(pkg);
-    setPaxCount(1);
+    setPaxInput('1');
     setUseSavings(false);
     setUseUjroh(false);
     setBookingNotes('');
@@ -394,6 +442,128 @@ export const UmrohPackagesPage: React.FC = () => {
       setUpdatingBookingId(null);
     }
   };
+
+  const handlePayBookingMidtrans = async (booking: UmrohBooking) => {
+    setErrorMsg(null);
+    setSuccessMsg(null);
+    setPayingBookingId(booking.id);
+    try {
+      const res = await api.post<ApiEnvelope<MidtransSnapResponse>>('/payments/midtrans/snap', {
+        order_type: 'umroh_booking',
+        reference_id: booking.id,
+      });
+      const snap = res.data.data;
+      if (!snap?.snap_token) {
+        setErrorMsg('Gagal mendapatkan token Midtrans Sandbox.');
+        return;
+      }
+      const resolvedOrderId = snap.order_id || booking.booking_code || booking.id;
+      await openMidtransSnap(snap.snap_token, snap.client_key ?? '', snap.redirect_url, {
+        onSuccess: async () => {
+          try {
+            await api.post('/payments/midtrans/confirm', {
+              order_type: 'umroh_booking',
+              order_id: resolvedOrderId,
+              transaction_status: 'settlement',
+            });
+            setSuccessMsg(`Pembayaran booking ${resolvedOrderId} berhasil dikonfirmasi.`);
+            await fetchMyBookings();
+          } catch (confirmErr) {
+            setErrorMsg(extractErrorMessage(confirmErr, 'Gagal mengkonfirmasi pembayaran booking'));
+          }
+        },
+        onPending: () => {
+          setSuccessMsg(`Pembayaran booking ${booking.booking_code} menunggu penyelesaian.`);
+        },
+        onError: () => {
+          setErrorMsg(`Pembayaran Midtrans untuk booking ${booking.booking_code} gagal atau dibatalkan.`);
+        },
+      });
+    } catch (err) {
+      setErrorMsg(extractErrorMessage(err, 'Gagal memulai pembayaran Midtrans Sandbox'));
+    } finally {
+      setPayingBookingId(null);
+    }
+  };
+
+  const handleOpenManualTransfer = async (booking: UmrohBooking) => {
+    setErrorMsg(null);
+    setSuccessMsg(null);
+    setManualModalError(null);
+    setCopiedInvoiceNo(false);
+    setCreatingManualInvoiceId(booking.id);
+    try {
+      const res = await api.post<ApiEnvelope<ManualInvoiceResponse>>(
+        `/packages/bookings/${booking.id}/manual-invoice`,
+        { amount: booking.remaining_amount }
+      );
+      const data = res.data.data;
+      if (!data?.invoice_no) {
+        setErrorMsg('Gagal mendapatkan data invoice transfer manual.');
+        return;
+      }
+      setManualInvoiceBooking(booking);
+      setManualInvoice(data);
+      setManualAmountInput(String(data.amount ?? booking.remaining_amount));
+    } catch (err) {
+      setErrorMsg(extractErrorMessage(err, 'Gagal menerbitkan invoice transfer manual'));
+    } finally {
+      setCreatingManualInvoiceId(null);
+    }
+  };
+
+  const handleRegenerateManualInvoice = async () => {
+    if (!manualInvoiceBooking || !manualInvoice) return;
+    const parsedAmount = Number(manualAmountInput);
+    if (!Number.isFinite(parsedAmount) || parsedAmount <= 0 || parsedAmount === manualInvoice.amount) {
+      return;
+    }
+
+    setManualModalError(null);
+    setCopiedInvoiceNo(false);
+    setRegeneratingManualInvoice(true);
+    try {
+      const res = await api.post<ApiEnvelope<ManualInvoiceResponse>>(
+        `/packages/bookings/${manualInvoiceBooking.id}/manual-invoice`,
+        { amount: parsedAmount }
+      );
+      const data = res.data.data;
+      if (!data?.invoice_no) {
+        setManualModalError('Gagal menerbitkan invoice baru.');
+        return;
+      }
+      setManualInvoice(data);
+      setManualAmountInput(String(data.amount ?? parsedAmount));
+    } catch (err) {
+      setManualModalError(extractErrorMessage(err, 'Gagal menerbitkan invoice baru dengan nominal berbeda'));
+    } finally {
+      setRegeneratingManualInvoice(false);
+    }
+  };
+
+  const handleCopyInvoiceNo = () => {
+    if (!manualInvoice?.invoice_no) return;
+    if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+      void navigator.clipboard.writeText(manualInvoice.invoice_no);
+    }
+    setCopiedInvoiceNo(true);
+    window.setTimeout(() => setCopiedInvoiceNo(false), 2000);
+  };
+
+  const closeManualInvoiceModal = () => {
+    setManualInvoiceBooking(null);
+    setManualInvoice(null);
+    setManualAmountInput('');
+    setManualModalError(null);
+    setCopiedInvoiceNo(false);
+  };
+
+  const parsedManualAmount = Number(manualAmountInput);
+  const canRegenerateManualInvoice =
+    Boolean(manualInvoice) &&
+    Number.isFinite(parsedManualAmount) &&
+    parsedManualAmount > 0 &&
+    parsedManualAmount !== manualInvoice?.amount;
 
   return (
     <div className="space-y-5">
@@ -785,6 +955,36 @@ export const UmrohPackagesPage: React.FC = () => {
                     <div className="text-xs text-[#6F685A]">
                       Total: {formatIDR(booking.total_price)}
                     </div>
+                    {(booking.status === 'pending_dp' || booking.status === 'pending') && (
+                      <div className="mt-2.5 flex flex-wrap items-center gap-2 sm:justify-end">
+                        <button
+                          type="button"
+                          disabled={payingBookingId === booking.id}
+                          onClick={() => handlePayBookingMidtrans(booking)}
+                          className="inline-flex items-center gap-1.5 rounded-xl bg-[#2A261E] px-3.5 py-2 text-xs font-bold text-[#FDE896] hover:bg-[#3B362C] disabled:opacity-50"
+                        >
+                          <CreditCard className="h-3.5 w-3.5" />
+                          <span>
+                            {payingBookingId === booking.id
+                              ? 'Memproses...'
+                              : 'Bayar via Midtrans Sandbox'}
+                          </span>
+                        </button>
+                        <button
+                          type="button"
+                          disabled={creatingManualInvoiceId === booking.id}
+                          onClick={() => handleOpenManualTransfer(booking)}
+                          className="inline-flex items-center gap-1.5 rounded-xl border border-[#E4DEC9] bg-[#FBF9F4] px-3.5 py-2 text-xs font-bold text-[#2A261E] hover:bg-[#EAE4D6] disabled:opacity-50"
+                        >
+                          <Landmark className="h-3.5 w-3.5" />
+                          <span>
+                            {creatingManualInvoiceId === booking.id
+                              ? 'Memproses...'
+                              : 'Manual Transfer'}
+                          </span>
+                        </button>
+                      </div>
+                    )}
                   </div>
                 </div>
               ))}
@@ -973,13 +1173,22 @@ export const UmrohPackagesPage: React.FC = () => {
                 </label>
                 <input
                   id="booking-pax-count"
-                  type="number"
-                  min={1}
-                  max={Math.max(1, bookingPkg.available_seats)}
-                  value={paxCount}
-                  onChange={(e) =>
-                    setPaxCount(Math.max(1, parseInt(e.target.value || '1', 10)))
-                  }
+                  type="text"
+                  inputMode="numeric"
+                  pattern="[0-9]*"
+                  value={paxInput}
+                  onChange={(e) => {
+                    const digits = e.target.value.replace(/\D/g, '');
+                    setPaxInput(digits);
+                  }}
+                  onBlur={() => {
+                    const parsed = parseInt(paxInput, 10);
+                    if (!paxInput || !Number.isFinite(parsed) || parsed < 1) {
+                      setPaxInput('1');
+                    } else {
+                      setPaxInput(String(Math.min(parsed, maxBookingSeats)));
+                    }
+                  }}
                   required
                   className="mt-1.5 w-full rounded-xl border border-[#E4DEC9] bg-white px-3.5 py-2.5 text-sm font-bold text-[#2A261E] focus:border-[#D9A404] focus:outline-none"
                 />
@@ -1287,6 +1496,226 @@ export const UmrohPackagesPage: React.FC = () => {
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* MODAL INVOICE TRANSFER MANUAL */}
+      {manualInvoiceBooking && manualInvoice && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Invoice Transfer Manual Booking Umroh"
+        >
+          <div className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-[24px] border border-[#E4DEC9] bg-[#FBF9F4] p-5 shadow-2xl">
+            <div className="flex items-start justify-between gap-3 border-b border-[#E4DEC9] pb-3">
+              <div>
+                <PastelBadge tone="amber">Transfer Manual</PastelBadge>
+                <h3 className="mt-1.5 text-lg font-extrabold text-[#2A261E]">
+                  Invoice Pembayaran Manual
+                </h3>
+              </div>
+              <button
+                type="button"
+                aria-label="Tutup modal invoice manual"
+                onClick={closeManualInvoiceModal}
+                className="rounded-xl p-1.5 text-[#6F685A] hover:bg-[#EAE4D6]"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div className="mt-4 space-y-4 text-xs">
+              {/* Notification Banner */}
+              {manualInvoice.already_exists ? (
+                <div className="flex items-start gap-2.5 rounded-2xl border border-[#F5D08A] bg-[#FEF4D6] px-3.5 py-3 text-[#7A5212]">
+                  <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+                  <div>
+                    <p className="font-extrabold">
+                      Invoice sudah pernah dibuat / terbit ({manualInvoice.invoice_no})
+                    </p>
+                    <p className="mt-0.5 text-[11px] leading-relaxed">
+                      Anda dapat langsung menggunakan invoice ini, atau masukkan nominal berbeda di bawah untuk menerbitkan invoice baru.
+                    </p>
+                  </div>
+                </div>
+              ) : (
+                <div className="flex items-start gap-2.5 rounded-2xl border border-[#A7DFC3] bg-[#E3F7EC] px-3.5 py-3 text-[#0F6B46]">
+                  <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />
+                  <div>
+                    <p className="font-extrabold">
+                      Invoice baru berhasil diterbitkan ({manualInvoice.invoice_no})
+                    </p>
+                    <p className="mt-0.5 text-[11px] leading-relaxed">
+                      Silakan transfer sesuai nominal ke rekening tujuan resmi di bawah, lalu unggah bukti transfer Anda.
+                    </p>
+                  </div>
+                </div>
+              )}
+
+              {manualModalError && (
+                <div className="flex items-center gap-2 rounded-xl border border-[#F2C6B8] bg-[#FCEAE4] px-3 py-2 text-[#9F3A22]">
+                  <AlertCircle className="h-4 w-4 shrink-0" />
+                  <span>{manualModalError}</span>
+                </div>
+              )}
+
+              {/* Detail Paket & Invoice */}
+              <div className="space-y-2.5 rounded-2xl border border-[#E4DEC9] bg-[#EAE4D6]/40 p-3.5">
+                <div className="flex items-center justify-between gap-2 border-b border-[#E4DEC9] pb-2.5">
+                  <div>
+                    <div className="text-[11px] font-semibold text-[#6F685A]">Nomor Invoice</div>
+                    <div className="font-mono text-sm font-extrabold text-[#2A261E]">
+                      {manualInvoice.invoice_no}
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={handleCopyInvoiceNo}
+                    className="inline-flex items-center gap-1 rounded-xl border border-[#E4DEC9] bg-[#FBF9F4] px-2.5 py-1.5 text-[11px] font-bold text-[#2A261E] hover:bg-[#EAE4D6]"
+                  >
+                    {copiedInvoiceNo ? (
+                      <>
+                        <Check className="h-3.5 w-3.5 text-[#0F6B46]" />
+                        <span className="text-[#0F6B46]">Tersalin</span>
+                      </>
+                    ) : (
+                      <>
+                        <Copy className="h-3.5 w-3.5" />
+                        <span>Salin</span>
+                      </>
+                    )}
+                  </button>
+                </div>
+
+                <div className="grid grid-cols-2 gap-x-3 gap-y-2">
+                  <div>
+                    <div className="text-[11px] text-[#6F685A]">Kode Booking</div>
+                    <div className="font-bold text-[#2A261E]">
+                      {(manualInvoiceBooking as { booking_no?: string }).booking_no ||
+                        manualInvoiceBooking.booking_code}
+                    </div>
+                  </div>
+                  <div>
+                    <div className="text-[11px] text-[#6F685A]">Kategori</div>
+                    <div className="font-bold text-[#2A261E]">
+                      {manualInvoiceBooking.package?.category ?? '-'}
+                    </div>
+                  </div>
+                  <div className="col-span-2">
+                    <div className="text-[11px] text-[#6F685A]">Nama Paket</div>
+                    <div className="font-bold text-[#2A261E]">
+                      {manualInvoiceBooking.package_name ??
+                        manualInvoiceBooking.package?.name ??
+                        'Paket Umroh'}
+                    </div>
+                  </div>
+                  <div>
+                    <div className="text-[11px] text-[#6F685A]">Jumlah Jamaah</div>
+                    <div className="font-bold text-[#2A261E]">
+                      {manualInvoiceBooking.pax_count} Pax
+                    </div>
+                  </div>
+                  <div>
+                    <div className="text-[11px] text-[#6F685A]">Total Harga</div>
+                    <div className="font-bold text-[#2A261E]">
+                      {formatIDR(manualInvoiceBooking.total_price)}
+                    </div>
+                  </div>
+                  <div>
+                    <div className="text-[11px] text-[#6F685A]">Potongan Tabungan / Ujroh</div>
+                    <div className="font-bold text-[#0F6B46]">
+                      {formatIDR(
+                        (manualInvoiceBooking.savings_deducted ?? 0) +
+                          (manualInvoiceBooking.ujroh_deducted ?? 0)
+                      )}
+                    </div>
+                  </div>
+                  <div>
+                    <div className="text-[11px] text-[#6F685A]">Sisa Tagihan</div>
+                    <div className="font-extrabold text-[#2A261E]">
+                      {formatIDR(manualInvoiceBooking.remaining_amount)}
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              {/* Rekening Tujuan Transfer Manual */}
+              <div className="rounded-2xl border border-[#E4DEC9] bg-[#FDE896]/35 p-3.5">
+                <div className="text-[11px] font-bold uppercase tracking-wider text-[#6F685A]">
+                  Rekening Tujuan Transfer Manual
+                </div>
+                <div className="mt-1 flex items-center gap-2 text-sm font-extrabold text-[#2A261E]">
+                  <Landmark className="h-4 w-4 shrink-0" />
+                  <span>BSI 700-8899-100 a.n. PT Anidar Berkah Mandiri</span>
+                </div>
+              </div>
+
+              {/* Input Nominal Transfer */}
+              <div>
+                <label
+                  htmlFor="manual-transfer-amount"
+                  className="block font-bold text-[#2A261E]"
+                >
+                  Nominal Transfer (Rp)
+                </label>
+                <input
+                  id="manual-transfer-amount"
+                  type="text"
+                  inputMode="numeric"
+                  value={manualAmountInput}
+                  onChange={(e) => setManualAmountInput(e.target.value.replace(/\D/g, ''))}
+                  placeholder="Masukkan nominal transfer"
+                  className="mt-1 w-full rounded-xl border border-[#E4DEC9] bg-white px-3 py-2 text-sm font-bold text-[#2A261E]"
+                />
+                <p className="mt-1 text-[11px] text-[#6F685A]">
+                  Nominal invoice aktif:{' '}
+                  <strong className="text-[#2A261E]">{formatIDR(manualInvoice.amount)}</strong>
+                </p>
+
+                {canRegenerateManualInvoice && (
+                  <button
+                    type="button"
+                    disabled={regeneratingManualInvoice}
+                    onClick={handleRegenerateManualInvoice}
+                    className="mt-2.5 inline-flex w-full items-center justify-center gap-1.5 rounded-xl border border-[#2A261E] bg-[#FDE896] px-3.5 py-2 text-xs font-extrabold text-[#2A261E] hover:bg-[#FCE074] disabled:opacity-50"
+                  >
+                    <RefreshCw
+                      className={`h-3.5 w-3.5 ${regeneratingManualInvoice ? 'animate-spin' : ''}`}
+                    />
+                    <span>
+                      {regeneratingManualInvoice
+                        ? 'Menerbitkan Invoice Baru...'
+                        : 'Buat Invoice Baru (Nominal Berbeda)'}
+                    </span>
+                  </button>
+                )}
+              </div>
+
+              {/* Actions */}
+              <div className="flex flex-col-reverse gap-2 border-t border-[#E4DEC9] pt-3 sm:flex-row sm:justify-end">
+                <button
+                  type="button"
+                  onClick={closeManualInvoiceModal}
+                  className="rounded-xl border border-[#E4DEC9] bg-[#EAE4D6] px-4 py-2 font-bold text-[#2A261E] hover:bg-[#DFD8C6]"
+                >
+                  Tutup
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const invNo = manualInvoice.invoice_no;
+                    closeManualInvoiceModal();
+                    navigate(`/payment?invoice=${encodeURIComponent(invNo)}`);
+                  }}
+                  className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#2A261E] px-4 py-2 font-bold text-[#FDE896] hover:bg-[#3B362C]"
+                >
+                  <Upload className="h-3.5 w-3.5" />
+                  <span>Gunakan Invoice Ini &amp; Upload Bukti Transfer</span>
+                </button>
+              </div>
+            </div>
           </div>
         </div>
       )}

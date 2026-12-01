@@ -24,12 +24,17 @@ var (
 	ErrInvalidBookingStatus   = errors.New("status booking tidak valid (pending_dp, dp_paid, paid_in_full, departed, cancelled)")
 	ErrInvalidDepartureDate   = errors.New("format tanggal keberangkatan tidak valid (gunakan YYYY-MM-DD)")
 	ErrTargetUserNotFound     = errors.New("akun user / mitra tujuan tidak ditemukan")
+	ErrBookingAccessDenied    = errors.New("anda tidak memiliki akses ke booking ini")
+	ErrInvalidInvoiceAmount   = errors.New("nominal tagihan tidak valid atau booking sudah lunas")
 )
+
+const defaultManualBankAccount = "BSI 700-8899-100 a.n. PT Anidar Berkah Mandiri"
 
 type UmrohPackageService interface {
 	ListPackages(ctx context.Context, category string, includeInactive bool) ([]domain.UmrohPackage, error)
 	CreateBooking(ctx context.Context, userID uuid.UUID, req *domain.CreateUmrohBookingRequest) (*domain.UmrohBooking, error)
 	GetMyBookings(ctx context.Context, userID uuid.UUID) ([]domain.UmrohBooking, error)
+	CreateOrGetManualInvoice(ctx context.Context, userID, bookingID uuid.UUID, requestedAmount float64) (*domain.ManualInvoiceResponse, error)
 	AdminCreatePackage(ctx context.Context, req *domain.AdminSavePackageRequest) (*domain.UmrohPackage, error)
 	AdminUpdatePackage(ctx context.Context, id uuid.UUID, req *domain.AdminSavePackageRequest) (*domain.UmrohPackage, error)
 	AdminListBookings(ctx context.Context, status string) ([]domain.UmrohBooking, error)
@@ -232,6 +237,85 @@ func (s *umrohPackageService) CreateBooking(ctx context.Context, userID uuid.UUI
 
 func (s *umrohPackageService) GetMyBookings(ctx context.Context, userID uuid.UUID) ([]domain.UmrohBooking, error) {
 	return s.repo.FindBookingsByUserID(ctx, userID)
+}
+
+func (s *umrohPackageService) CreateOrGetManualInvoice(ctx context.Context, userID, bookingID uuid.UUID, requestedAmount float64) (*domain.ManualInvoiceResponse, error) {
+	booking, err := s.repo.FindBookingByID(ctx, bookingID)
+	if err != nil {
+		return nil, err
+	}
+
+	if booking.UserID != userID {
+		return nil, ErrBookingAccessDenied
+	}
+
+	amount := requestedAmount
+	if amount <= 0 {
+		amount = booking.RemainingAmount
+	}
+	amount = roundCurrency(amount)
+	if amount <= 0 {
+		return nil, ErrInvalidInvoiceAmount
+	}
+
+	packageName := ""
+	if booking.Package != nil {
+		packageName = booking.Package.Name
+	}
+
+	var existingTxs []domain.Transaction
+	if err := s.db.WithContext(ctx).
+		Where("user_id = ? AND payment_status = ? AND payment_method = ? AND gateway_reference = ?",
+			userID, domain.PaymentStatusPending, "MANUAL_TRANSFER", booking.BookingNo).
+		Order("created_at DESC").
+		Find(&existingTxs).Error; err != nil {
+		return nil, fmt.Errorf("failed to query existing manual transfer invoices: %w", err)
+	}
+
+	for _, existingTx := range existingTxs {
+		if math.Abs(existingTx.Amount-amount) < 1 {
+			return &domain.ManualInvoiceResponse{
+				AlreadyExists: true,
+				Message:       "Invoice sudah pernah dibuat / terbit dengan nominal yang sama",
+				InvoiceNo:     existingTx.InvoiceNo,
+				Amount:        existingTx.Amount,
+				BookingNo:     booking.BookingNo,
+				PackageName:   packageName,
+				BankAccount:   defaultManualBankAccount,
+			}, nil
+		}
+	}
+
+	now := time.Now()
+	invoiceNo := fmt.Sprintf("INV-MAN-%s-%s", now.Format("20060102150405"), strings.ToUpper(uuid.New().String()[:6]))
+	newTx := &domain.Transaction{
+		ID:               uuid.New(),
+		InvoiceNo:        invoiceNo,
+		UserID:           userID,
+		AgentID:          booking.AgentID,
+		PackageID:        booking.PackageID,
+		Amount:           amount,
+		PaymentMethod:    "MANUAL_TRANSFER",
+		PaymentChannel:   "MANUAL_ATM",
+		PaymentStatus:    domain.PaymentStatusPending,
+		GatewayReference: booking.BookingNo,
+		CreatedAt:        now,
+		UpdatedAt:        now,
+	}
+
+	if err := s.db.WithContext(ctx).Create(newTx).Error; err != nil {
+		return nil, fmt.Errorf("failed to create manual transfer invoice: %w", err)
+	}
+
+	return &domain.ManualInvoiceResponse{
+		AlreadyExists: false,
+		Message:       "Invoice baru berhasil diterbitkan",
+		InvoiceNo:     newTx.InvoiceNo,
+		Amount:        newTx.Amount,
+		BookingNo:     booking.BookingNo,
+		PackageName:   packageName,
+		BankAccount:   defaultManualBankAccount,
+	}, nil
 }
 
 func (s *umrohPackageService) AdminCreatePackage(ctx context.Context, req *domain.AdminSavePackageRequest) (*domain.UmrohPackage, error) {

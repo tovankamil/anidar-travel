@@ -191,3 +191,15 @@ func (h *TransactionHandler) GetAgentCommissionHistory(c *gin.Context) {
 
 	utils.JSONSuccess(c, http.StatusOK, "Berhasil memuat riwayat bonus ujroh mitra", res)
 }
+
+// GetAdminFinancialLedger retrieves bookkeeping totals & G1-G5 breakdown for Admin/Finance export
+// GET /api/v1/admin/commissions/ledger?generation=1..5
+func (h *TransactionHandler) GetAdminFinancialLedger(c *gin.Context) {
+	genFilter, _ := strconv.Atoi(c.DefaultQuery("generation", "0"))
+	res, err := h.commissionService.GetAdminFinancialLedger(c.Request.Context(), genFilter)
+	if err != nil {
+		utils.JSONError(c, http.StatusInternalServerError, "Gagal memuat pembukuan keuangan", err.Error())
+		return
+	}
+	utils.JSONSuccess(c, http.StatusOK, "Berhasil memuat data pembukuan & generasi 1-5", res)
+}

@@ -17,6 +17,7 @@ import {
 } from 'lucide-react';
 import { api, extractErrorMessage } from '../../lib/api';
 import { formatDateTime, formatIDR } from '../../lib/format';
+import { openMidtransSnap, type MidtransSnapResponse } from '../../lib/midtrans';
 import { PastelBadge } from '../../components/VeylixBadges';
 import { SuccessMotionSeal } from '../../components/VeylixMotion';
 import { motion } from 'framer-motion';
@@ -30,7 +31,7 @@ import type {
   VAPaymentResponse,
 } from '../../types/api';
 
-type PaymentMethod = 'va' | 'qris' | 'manual';
+type PaymentMethod = 'va' | 'qris' | 'manual' | 'MIDTRANS_SNAP';
 const VA_BANKS = ['BSI', 'BCA', 'MANDIRI', 'BRI', 'BNI'] as const;
 
 export const PaymentPage: React.FC = () => {
@@ -205,8 +206,8 @@ export const PaymentPage: React.FC = () => {
     }
   };
 
-  const handleFetchBreakdown = async () => {
-    const txId = invoice?.transaction_id || invoice?.id;
+  const handleFetchBreakdown = async (overrideTxId?: string) => {
+    const txId = overrideTxId || invoice?.transaction_id || invoice?.id;
     if (!txId) return;
     setLoading(true);
     setError(null);
@@ -217,6 +218,59 @@ export const PaymentPage: React.FC = () => {
       if (res.data.data) setBreakdown(res.data.data);
     } catch (err) {
       setError(extractErrorMessage(err, 'Rincian 5 Pos belum tersedia (pastikan invoice sudah lunas)'));
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handlePayMidtransDP = async () => {
+    setLoading(true);
+    setError(null);
+    setSuccessMsg(null);
+    try {
+      const activeInvoice = await ensureDPInvoice('midtrans_snap', 'MIDTRANS_SNAP');
+      if (!activeInvoice) {
+        setError('Gagal menerbitkan invoice DP');
+        return;
+      }
+      const txId = activeInvoice.transaction_id || activeInvoice.id || '';
+      const res = await api.post<ApiEnvelope<MidtransSnapResponse>>('/payments/midtrans/snap', {
+        order_type: 'dp',
+        reference_id: txId,
+      });
+      const snap = res.data.data;
+      if (!snap?.snap_token) {
+        setError('Gagal mendapatkan token Midtrans Sandbox');
+        return;
+      }
+      const resolvedOrderId = snap.order_id || activeInvoice.invoice_no;
+      await openMidtransSnap(snap.snap_token, snap.client_key ?? '', snap.redirect_url, {
+        onSuccess: async () => {
+          try {
+            await api.post('/payments/midtrans/confirm', {
+              order_type: 'dp',
+              order_id: resolvedOrderId,
+              transaction_status: 'settlement',
+            });
+            setSuccessMsg(
+              `Pembayaran DP ${activeInvoice.invoice_no} via Midtrans Sandbox berhasil dikonfirmasi!`
+            );
+            await handleFetchBreakdown(txId);
+          } catch (confirmErr) {
+            setError(extractErrorMessage(confirmErr, 'Gagal mengkonfirmasi pembayaran Midtrans'));
+          }
+        },
+        onPending: () => {
+          setSuccessMsg(
+            `Pembayaran DP ${activeInvoice.invoice_no} menunggu penyelesaian di Midtrans Sandbox.`
+          );
+        },
+        onError: () => {
+          setError('Pembayaran DP melalui Midtrans Sandbox gagal atau dibatalkan.');
+        },
+      });
+    } catch (err) {
+      setError(extractErrorMessage(err, 'Gagal memulai pembayaran Midtrans Sandbox'));
     } finally {
       setLoading(false);
     }
@@ -238,7 +292,9 @@ export const PaymentPage: React.FC = () => {
         ? `Virtual Account ${vaData?.bank || selectedBank}`
         : method === 'qris'
           ? 'Dynamic QRIS (Instan)'
-          : `Transfer Manual (${senderBank})`;
+          : method === 'MIDTRANS_SNAP'
+            ? 'Midtrans Sandbox'
+            : `Transfer Manual (${senderBank})`;
 
     // Header Banner
     doc.setFillColor(42, 38, 30);
@@ -402,7 +458,7 @@ export const PaymentPage: React.FC = () => {
       <section className="veylix-card p-6">
         <h2 className="text-base font-bold text-[#2A261E]">Pilih Metode Pembayaran</h2>
 
-        <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-3">
+        <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
           <button
             type="button"
             onClick={() => setMethod('va')}
@@ -445,6 +501,21 @@ export const PaymentPage: React.FC = () => {
             <div>
               <p className="text-sm font-bold text-[#2A261E]">Upload Struk ATM</p>
               <p className="text-xs text-[#6F685A]">Verifikasi AI OCR + Finance</p>
+            </div>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setMethod('MIDTRANS_SNAP')}
+            className={`flex items-center gap-3 rounded-2xl border p-4 text-left transition-all ${method === 'MIDTRANS_SNAP'
+              ? 'border-[#D9A404] bg-[#FDE896]/45'
+              : 'border-[#E4DEC9] bg-white hover:bg-[#EFECE3]/40'
+              }`}
+          >
+            <Sparkles className="h-5 w-5 text-[#0F6B46]" />
+            <div>
+              <p className="text-sm font-bold text-[#2A261E]">Midtrans Sandbox</p>
+              <p className="text-xs text-[#6F685A]">Snap Gateway • Simulasi Instan</p>
             </div>
           </button>
         </div>
@@ -647,6 +718,31 @@ export const PaymentPage: React.FC = () => {
             </button>
           </form>
         )}
+
+        {/* Method Panel: Midtrans Sandbox */}
+        {method === 'MIDTRANS_SNAP' && (
+          <div className="mt-6 rounded-2xl border border-[#E4DEC9] bg-white p-5">
+            <div className="flex flex-wrap items-center justify-between gap-4">
+              <div>
+                <h3 className="text-sm font-bold text-[#2A261E]">
+                  Pembayaran DP via Midtrans Sandbox
+                </h3>
+                <p className="mt-0.5 text-xs text-[#6F685A]">
+                  Bayar DP Rp 1.000.000 melalui Midtrans Snap Sandbox (VA, QRIS, E-Wallet, Kartu) dan lihat auto-split 5 Pos secara instan.
+                </p>
+              </div>
+              <button
+                type="button"
+                disabled={loading}
+                onClick={handlePayMidtransDP}
+                className="inline-flex items-center gap-2 rounded-2xl bg-[#2A261E] px-5 py-2.5 text-xs font-bold text-[#FDE896] hover:bg-[#3B362C] disabled:opacity-50"
+              >
+                <Sparkles className="h-4 w-4" />
+                <span>{loading ? 'Membuka Midtrans Snap...' : 'Bayar DP via Midtrans Sandbox'}</span>
+              </button>
+            </div>
+          </div>
+        )}
       </section>
 
       {/* Auto-Split 5 Pos Transparency */}
@@ -663,7 +759,7 @@ export const PaymentPage: React.FC = () => {
           <button
             type="button"
             disabled={!invoice || loading}
-            onClick={handleFetchBreakdown}
+            onClick={() => handleFetchBreakdown()}
             className="rounded-full border border-[#E4DEC9] bg-white px-4 py-2 text-xs font-bold text-[#2A261E] hover:bg-[#FDE896]/40 disabled:opacity-50"
           >
             Muat Rincian 5 Pos

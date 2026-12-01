@@ -19,9 +19,11 @@ import {
   Building2,
   AlertCircle,
   RefreshCw,
+  CreditCard,
 } from 'lucide-react';
 import { api, extractErrorMessage } from '../../lib/api';
 import { formatDateTime, formatIDR } from '../../lib/format';
+import { openMidtransSnap, type MidtransSnapResponse } from '../../lib/midtrans';
 import { PastelBadge } from '../../components/VeylixBadges';
 import { useAuthStore } from '../../store/authStore';
 import type {
@@ -138,6 +140,7 @@ export const ShopPage: React.FC = () => {
   const [shippingAddress, setShippingAddress] = useState<string>('');
   const [paymentMethod, setPaymentMethod] = useState<ShopPaymentMethod>('wallet_ujroh');
   const [submitting, setSubmitting] = useState(false);
+  const [payingOrderId, setPayingOrderId] = useState<string | null>(null);
 
   const [error, setError] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
@@ -299,6 +302,51 @@ export const ShopPage: React.FC = () => {
       setError(extractErrorMessage(err, 'Gagal memproses checkout pesanan'));
     } finally {
       setSubmitting(false);
+    }
+  };
+
+  const handlePayOrderMidtrans = async (order: ShopOrder) => {
+    const orderNo =
+      (order as ShopOrder & { order_number?: string }).order_number || order.order_no;
+    setError(null);
+    setSuccessMsg(null);
+    setPayingOrderId(order.id);
+    try {
+      const res = await api.post<ApiEnvelope<MidtransSnapResponse>>('/payments/midtrans/snap', {
+        order_type: 'shop_order',
+        reference_id: order.id,
+      });
+      const snap = res.data.data;
+      if (!snap?.snap_token) {
+        setError('Gagal mendapatkan token Midtrans Sandbox.');
+        return;
+      }
+      const resolvedOrderId = snap.order_id || orderNo;
+      await openMidtransSnap(snap.snap_token, snap.client_key ?? '', snap.redirect_url, {
+        onSuccess: async () => {
+          try {
+            await api.post('/payments/midtrans/confirm', {
+              order_type: 'shop_order',
+              order_id: resolvedOrderId,
+              transaction_status: 'settlement',
+            });
+            setSuccessMsg(`Pembayaran pesanan ${resolvedOrderId} berhasil dikonfirmasi.`);
+            await loadMyOrders();
+          } catch (confirmErr) {
+            setError(extractErrorMessage(confirmErr, 'Gagal mengkonfirmasi pembayaran pesanan'));
+          }
+        },
+        onPending: () => {
+          setSuccessMsg(`Pembayaran pesanan ${orderNo} menunggu penyelesaian.`);
+        },
+        onError: () => {
+          setError(`Pembayaran Midtrans untuk pesanan ${orderNo} gagal atau dibatalkan.`);
+        },
+      });
+    } catch (err) {
+      setError(extractErrorMessage(err, 'Gagal memulai pembayaran Midtrans Sandbox'));
+    } finally {
+      setPayingOrderId(null);
     }
   };
 
@@ -733,6 +781,21 @@ export const ShopPage: React.FC = () => {
                     <div className="flex flex-wrap items-center gap-2">
                       {renderPaymentBadge(order.payment_status)}
                       {renderShippingBadge(order.shipping_status)}
+                      {order.payment_status === 'pending' && (
+                        <button
+                          type="button"
+                          disabled={payingOrderId === order.id}
+                          onClick={() => handlePayOrderMidtrans(order)}
+                          className="inline-flex items-center gap-1.5 rounded-xl bg-[#2A261E] px-3 py-1.5 text-xs font-bold text-[#FDE896] hover:bg-[#3B362C] disabled:opacity-50"
+                        >
+                          <CreditCard className="h-3.5 w-3.5" />
+                          <span>
+                            {payingOrderId === order.id
+                              ? 'Memproses...'
+                              : 'Bayar via Midtrans Sandbox'}
+                          </span>
+                        </button>
+                      )}
                     </div>
                   </div>
 

@@ -103,6 +103,7 @@ func main() {
 	adminHandler := httpDelivery.NewAdminHandler(agentService)
 	transactionHandler := httpDelivery.NewTransactionHandler(commissionService)
 	paymentHandler := httpDelivery.NewPaymentHandler(paymentService)
+	midtransHandler := httpDelivery.NewMidtransHandler(cfg, dbInstance.DB, commissionService)
 	disbursementHandler := httpDelivery.NewDisbursementHandler(disbursementService)
 	notificationHandler := httpDelivery.NewNotificationHandler(notificationService)
 	passportFraudHandler := httpDelivery.NewPassportFraudHandler(passportFraudService)
@@ -197,6 +198,7 @@ func main() {
 
 		// Public Payment Gateway Webhook Callback (Protected with HMAC-SHA512)
 		apiV1.POST("/payments/webhook", paymentHandler.HandleWebhook)
+		apiV1.POST("/payments/midtrans/notification", midtransHandler.WebhookNotification)
 		// Public Disbursement Gateway Webhook Callback (Protected with HMAC-SHA512)
 		apiV1.POST("/disbursements/webhook", disbursementHandler.HandleWebhook)
 
@@ -233,12 +235,16 @@ func main() {
 				agentGroup.GET("/dashboard", agentHandler.GetDashboard)
 				agentGroup.GET("/commissions/history", transactionHandler.GetAgentCommissionHistory)
 			}
+			// Admin-Only Genealogy & Leaderboard (super_admin ONLY)
+			protected.GET("/agents/direct-sponsors", middleware.RequireRoles("super_admin"), agentHandler.GetDirectSponsors)
+			protected.GET("/agents/leaderboard", middleware.RequireRoles("super_admin"), agentHandler.GetLeaderboard)
 
 			// Admin Commission History Route (Finance & Super Admin ONLY)
 			adminCommissionGroup := protected.Group("/admin/commissions")
 			adminCommissionGroup.Use(middleware.RequireRoles("super_admin", "finance"))
 			{
 				adminCommissionGroup.GET("/history", transactionHandler.GetAdminCommissionHistory)
+				adminCommissionGroup.GET("/ledger", transactionHandler.GetAdminFinancialLedger)
 			}
 
 			// Admin Routes (Protected for super_admin ONLY)
@@ -275,6 +281,8 @@ func main() {
 				paymentGroup.POST("/va", idempotencyMw, paymentHandler.CreateVAPayment)
 				paymentGroup.POST("/qris", idempotencyMw, paymentHandler.CreateQRISPayment)
 				paymentGroup.POST("/manual-confirm", paymentHandler.SubmitManualConfirm)
+				paymentGroup.POST("/midtrans/snap", midtransHandler.CreateSnapToken)
+				paymentGroup.POST("/midtrans/confirm", midtransHandler.ConfirmSandboxPayment)
 			}
 
 			// Admin Manual Payment Approval & Review (Finance & Super Admin ONLY)
@@ -331,6 +339,7 @@ func main() {
 				packagesGroup.GET("", umrohPackageHandler.ListPackages)
 				packagesGroup.POST("/book", idempotencyMw, umrohPackageHandler.CreateBooking)
 				packagesGroup.GET("/bookings/my", umrohPackageHandler.GetMyBookings)
+				packagesGroup.POST("/bookings/:id/manual-invoice", umrohPackageHandler.CreateOrGetManualInvoice)
 			}
 
 			// Admin Umroh Packages & Bookings Routes

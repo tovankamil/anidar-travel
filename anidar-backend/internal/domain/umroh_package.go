@@ -109,3 +109,19 @@ type AdminUpdateBookingStatusRequest struct {
 	Status string `json:"status" binding:"required"`
 	Notes  string `json:"notes"`
 }
+
+// ManualInvoiceRequest represents optional payload to issue or lookup a manual transfer invoice for a booking
+type ManualInvoiceRequest struct {
+	Amount float64 `json:"amount"`
+}
+
+// ManualInvoiceResponse represents the manual transfer invoice lookup/creation result
+type ManualInvoiceResponse struct {
+	AlreadyExists bool    `json:"already_exists"`
+	Message       string  `json:"message"`
+	InvoiceNo     string  `json:"invoice_no"`
+	Amount        float64 `json:"amount"`
+	BookingNo     string  `json:"booking_no"`
+	PackageName   string  `json:"package_name"`
+	BankAccount   string  `json:"bank_account"`
+}

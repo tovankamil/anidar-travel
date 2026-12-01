@@ -2,6 +2,7 @@ package http
 
 import (
 	"errors"
+	"io"
 	"net/http"
 	"strconv"
 	"strings"
@@ -98,6 +99,48 @@ func (h *UmrohPackageHandler) GetMyBookings(c *gin.Context) {
 	}
 
 	utils.JSONSuccess(c, http.StatusOK, "Riwayat booking umroh berhasil diambil", bookings)
+}
+
+// CreateOrGetManualInvoice looks up or creates a manual transfer invoice for an Umrah booking
+// POST /api/v1/packages/bookings/:id/manual-invoice (Protected JWT)
+func (h *UmrohPackageHandler) CreateOrGetManualInvoice(c *gin.Context) {
+	userID, ok := extractUserID(c)
+	if !ok {
+		return
+	}
+
+	bookingID, err := uuid.Parse(c.Param("id"))
+	if err != nil {
+		utils.JSONError(c, http.StatusBadRequest, "Format ID booking tidak valid", err.Error())
+		return
+	}
+
+	var req domain.ManualInvoiceRequest
+	if err := c.ShouldBindJSON(&req); err != nil && !errors.Is(err, io.EOF) {
+		utils.JSONError(c, http.StatusBadRequest, "Parameter invoice manual tidak valid", err.Error())
+		return
+	}
+
+	res, err := h.packageService.CreateOrGetManualInvoice(c.Request.Context(), userID, bookingID, req.Amount)
+	if err != nil {
+		switch {
+		case errors.Is(err, postgres.ErrUmrohBookingNotFound):
+			utils.JSONError(c, http.StatusNotFound, err.Error(), err.Error())
+		case errors.Is(err, service.ErrBookingAccessDenied):
+			utils.JSONError(c, http.StatusForbidden, err.Error(), err.Error())
+		case errors.Is(err, service.ErrInvalidInvoiceAmount):
+			utils.JSONError(c, http.StatusBadRequest, err.Error(), err.Error())
+		default:
+			utils.JSONError(c, http.StatusInternalServerError, "Gagal memproses invoice transfer manual", err.Error())
+		}
+		return
+	}
+
+	statusCode := http.StatusCreated
+	if res.AlreadyExists {
+		statusCode = http.StatusOK
+	}
+	utils.JSONSuccess(c, statusCode, res.Message, res)
 }
 
 // AdminCreatePackage creates a new Umroh/agency package

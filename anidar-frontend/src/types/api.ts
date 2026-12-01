@@ -221,6 +221,8 @@ export interface AgentAdminItem {
   upline_id?: string | null;
   upline_name?: string;
   direct_downlines: number;
+  total_leg_agents?: number;
+  max_generation?: number;
   created_at: string;
 }
 
@@ -694,4 +696,79 @@ export interface OnlineUsersResponse {
   total_online: number;
   mitra_online: number;
   users: OnlineUserSession[];
+}
+
+export interface DirectSponsorItem {
+  agent_id: string;
+  name: string;
+  email: string;
+  phone: string;
+  referral_code: string;
+  rank_code: string;
+  has_completed_umrah: boolean;
+  status: string;
+  leg_agents_count: number;
+  created_at: string;
+}
+
+export interface DirectSponsorsResponse {
+  total_direct_sponsors: number;
+  total_leg_agents: number;
+  sponsors: DirectSponsorItem[];
+}
+
+export interface LeaderboardEntry {
+  agent_id: string;
+  name: string;
+  referral_code: string;
+  rank_code: string;
+  direct_sponsors_count: number;
+  total_leg_agents: number;
+  max_generation: number;
+}
+
+export interface LeaderboardResponse {
+  top_sponsors: LeaderboardEntry[];
+  top_leg_agents: LeaderboardEntry[];
+  top_generasi: LeaderboardEntry[];
+}
+
+export interface GenerationSummaryItem {
+  generation_level: number;
+  label: string;
+  total_records: number;
+  total_amount: number;
+}
+
+export interface GenerationCommissionRow {
+  commission_id: string;
+  invoice_no: string;
+  generation_level: number;
+  commission_type: string;
+  amount: number;
+  status: string;
+  beneficiary_name: string;
+  beneficiary_code: string;
+  beneficiary_rank: string;
+  payer_name: string;
+  payment_method?: string;
+  payment_source_label?: string;
+  created_at: string;
+}
+
+export interface AdminFinancialLedgerResponse {
+  total_paid_dp_count: number;
+  total_dp_gross: number;
+  total_ujroh_allocated: number;
+  total_ujroh_withdrawn: number;
+  total_ujroh_pending_wd: number;
+  total_ujroh_remaining: number;
+  total_pos1_savings: number;
+  pos1_savings_remaining: number;
+  total_pos2_merchandise: number;
+  total_pos3_reward_pool: number;
+  pos3_reward_withdrawn: number;
+  pos3_reward_remaining: number;
+  generations: GenerationSummaryItem[];
+  generation_rows: GenerationCommissionRow[];
 }

@@ -76,6 +76,7 @@ func setupTestEngineWithDB(t *testing.T) (*gin.Engine, *config.Config, *gorm.DB)
 	adminHandler := httpDelivery.NewAdminHandler(agentService)
 	transactionHandler := httpDelivery.NewTransactionHandler(commissionService)
 	paymentHandler := httpDelivery.NewPaymentHandler(paymentService)
+	midtransHandler := httpDelivery.NewMidtransHandler(cfg, dbInstance.DB, commissionService)
 	disbursementHandler := httpDelivery.NewDisbursementHandler(disbursementService)
 	shopHandler := httpDelivery.NewShopHandler(shopService)
 	umrohPackageHandler := httpDelivery.NewUmrohPackageHandler(umrohPackageService)
@@ -108,6 +109,7 @@ func setupTestEngineWithDB(t *testing.T) (*gin.Engine, *config.Config, *gorm.DB)
 		apiV1.POST("/public/chatbot", chatHandler.PublicChat)
 		// Public Webhook
 		apiV1.POST("/payments/webhook", paymentHandler.HandleWebhook)
+		apiV1.POST("/payments/midtrans/notification", midtransHandler.WebhookNotification)
 		apiV1.POST("/disbursements/webhook", disbursementHandler.HandleWebhook)
 
 		authGroup := apiV1.Group("/auth")
@@ -133,11 +135,14 @@ func setupTestEngineWithDB(t *testing.T) (*gin.Engine, *config.Config, *gorm.DB)
 				agentGroup.GET("/dashboard", agentHandler.GetDashboard)
 				agentGroup.GET("/commissions/history", transactionHandler.GetAgentCommissionHistory)
 			}
+			protected.GET("/agents/direct-sponsors", middleware.RequireRoles("super_admin"), agentHandler.GetDirectSponsors)
+			protected.GET("/agents/leaderboard", middleware.RequireRoles("super_admin"), agentHandler.GetLeaderboard)
 
 			adminCommissionGroup := protected.Group("/admin/commissions")
 			adminCommissionGroup.Use(middleware.RequireRoles("super_admin", "finance"))
 			{
 				adminCommissionGroup.GET("/history", transactionHandler.GetAdminCommissionHistory)
+				adminCommissionGroup.GET("/ledger", transactionHandler.GetAdminFinancialLedger)
 			}
 
 			adminGroup := protected.Group("/admin")
@@ -162,6 +167,8 @@ func setupTestEngineWithDB(t *testing.T) (*gin.Engine, *config.Config, *gorm.DB)
 				paymentGroup.POST("/va", paymentHandler.CreateVAPayment)
 				paymentGroup.POST("/qris", paymentHandler.CreateQRISPayment)
 				paymentGroup.POST("/manual-confirm", paymentHandler.SubmitManualConfirm)
+				paymentGroup.POST("/midtrans/snap", midtransHandler.CreateSnapToken)
+				paymentGroup.POST("/midtrans/confirm", midtransHandler.ConfirmSandboxPayment)
 			}
 
 			// Admin Manual Payment Approval & Review (Finance & Super Admin ONLY)
@@ -210,6 +217,7 @@ func setupTestEngineWithDB(t *testing.T) (*gin.Engine, *config.Config, *gorm.DB)
 				packagesGroup.GET("", umrohPackageHandler.ListPackages)
 				packagesGroup.POST("/book", umrohPackageHandler.CreateBooking)
 				packagesGroup.GET("/bookings/my", umrohPackageHandler.GetMyBookings)
+				packagesGroup.POST("/bookings/:id/manual-invoice", umrohPackageHandler.CreateOrGetManualInvoice)
 			}
 
 			// Admin Umroh Packages & Bookings Routes
@@ -405,5 +413,280 @@ func TestCoreAuthAndRBAC(t *testing.T) {
 				t.Fatalf("Expected 403 Forbidden for agent accessing admin genealogy tree, got %d: %s", adminW.Code, adminW.Body.String())
 			}
 		})
+	})
+}
+
+func loginTestAccount(t *testing.T, router *gin.Engine, identifier, password string) string {
+	t.Helper()
+	payload, _ := json.Marshal(map[string]string{
+		"identifier": identifier,
+		"password":   password,
+	})
+	req, _ := http.NewRequest(http.MethodPost, "/api/v1/auth/login", bytes.NewBuffer(payload))
+	req.Header.Set("Content-Type", "application/json")
+	w := httptest.NewRecorder()
+	router.ServeHTTP(w, req)
+	if w.Code != http.StatusOK {
+		t.Fatalf("Expected 200 OK logging in %s, got %d: %s", identifier, w.Code, w.Body.String())
+	}
+	var resp utils.Response
+	if err := json.Unmarshal(w.Body.Bytes(), &resp); err != nil {
+		t.Fatalf("Failed to parse login response: %v", err)
+	}
+	dataMap := resp.Data.(map[string]interface{})
+	return dataMap["access_token"].(string)
+}
+
+func TestLeaderboardAndDirectSponsorsRBAC(t *testing.T) {
+	router, _ := setupTestEngine(t)
+
+	adminToken := loginTestAccount(t, router, "superadmin@anidartravel.com", "Bismillah2026!")
+	agentToken := loginTestAccount(t, router, "pusat@anidartravel.com", "Bismillah2026!")
+	financeToken := loginTestAccount(t, router, "finance@anidartravel.com", "Bismillah2026!")
+	logisticsToken := loginTestAccount(t, router, "logistics@anidartravel.com", "Bismillah2026!")
+
+	endpoints := []string{
+		"/api/v1/agents/leaderboard",
+		"/api/v1/agents/direct-sponsors",
+	}
+
+	for _, ep := range endpoints {
+		t.Run("SuperAdmin Allowed "+ep, func(t *testing.T) {
+			req, _ := http.NewRequest(http.MethodGet, ep, nil)
+			req.Header.Set("Authorization", "Bearer "+adminToken)
+			w := httptest.NewRecorder()
+			router.ServeHTTP(w, req)
+			if ep == "/api/v1/agents/leaderboard" && w.Code != http.StatusOK {
+				t.Fatalf("Expected 200 OK for super_admin on %s, got %d: %s", ep, w.Code, w.Body.String())
+			}
+			if w.Code == http.StatusUnauthorized || w.Code == http.StatusForbidden {
+				t.Fatalf("Expected super_admin to pass RBAC on %s, got %d: %s", ep, w.Code, w.Body.String())
+			}
+		})
+
+		for role, tok := range map[string]string{
+			"agent":     agentToken,
+			"finance":   financeToken,
+			"logistics": logisticsToken,
+		} {
+			t.Run("NonAdmin 403 "+role+" "+ep, func(t *testing.T) {
+				req, _ := http.NewRequest(http.MethodGet, ep, nil)
+				req.Header.Set("Authorization", "Bearer "+tok)
+				w := httptest.NewRecorder()
+				router.ServeHTTP(w, req)
+				if w.Code != http.StatusForbidden {
+					t.Fatalf("Expected 403 Forbidden for %s on %s, got %d: %s", role, ep, w.Code, w.Body.String())
+				}
+			})
+		}
+	}
+}
+
+func TestMidtransSnapValidation(t *testing.T) {
+	router, cfg := setupTestEngine(t)
+	if cfg.Midtrans.ServerKey == "" || cfg.Midtrans.ClientKey == "" {
+		t.Fatal("Expected Midtrans sandbox keys to be populated with defaults")
+	}
+
+	agentToken := loginTestAccount(t, router, "pusat@anidartravel.com", "Bismillah2026!")
+
+	t.Run("Unauthenticated Snap Request Returns 401", func(t *testing.T) {
+		body, _ := json.Marshal(map[string]string{"order_type": "dp"})
+		req, _ := http.NewRequest(http.MethodPost, "/api/v1/payments/midtrans/snap", bytes.NewBuffer(body))
+		req.Header.Set("Content-Type", "application/json")
+		w := httptest.NewRecorder()
+		router.ServeHTTP(w, req)
+		if w.Code != http.StatusUnauthorized {
+			t.Fatalf("Expected 401 Unauthorized, got %d: %s", w.Code, w.Body.String())
+		}
+	})
+
+	t.Run("Invalid Order Type Returns 400", func(t *testing.T) {
+		body, _ := json.Marshal(map[string]string{"order_type": "invalid_type", "reference_id": "123"})
+		req, _ := http.NewRequest(http.MethodPost, "/api/v1/payments/midtrans/snap", bytes.NewBuffer(body))
+		req.Header.Set("Content-Type", "application/json")
+		req.Header.Set("Authorization", "Bearer "+agentToken)
+		w := httptest.NewRecorder()
+		router.ServeHTTP(w, req)
+		if w.Code != http.StatusBadRequest {
+			t.Fatalf("Expected 400 Bad Request for invalid order_type, got %d: %s", w.Code, w.Body.String())
+		}
+	})
+
+	t.Run("Missing ReferenceID For UmrohBooking Returns 400", func(t *testing.T) {
+		body, _ := json.Marshal(map[string]string{"order_type": "umroh_booking"})
+		req, _ := http.NewRequest(http.MethodPost, "/api/v1/payments/midtrans/snap", bytes.NewBuffer(body))
+		req.Header.Set("Content-Type", "application/json")
+		req.Header.Set("Authorization", "Bearer "+agentToken)
+		w := httptest.NewRecorder()
+		router.ServeHTTP(w, req)
+		if w.Code != http.StatusBadRequest {
+			t.Fatalf("Expected 400 Bad Request for missing reference_id on umroh_booking, got %d: %s", w.Code, w.Body.String())
+		}
+	})
+
+	t.Run("Missing ReferenceID For ShopOrder Returns 400", func(t *testing.T) {
+		body, _ := json.Marshal(map[string]string{"order_type": "shop_order"})
+		req, _ := http.NewRequest(http.MethodPost, "/api/v1/payments/midtrans/snap", bytes.NewBuffer(body))
+		req.Header.Set("Content-Type", "application/json")
+		req.Header.Set("Authorization", "Bearer "+agentToken)
+		w := httptest.NewRecorder()
+		router.ServeHTTP(w, req)
+		if w.Code != http.StatusBadRequest {
+			t.Fatalf("Expected 400 Bad Request for missing reference_id on shop_order, got %d: %s", w.Code, w.Body.String())
+		}
+	})
+
+	t.Run("NonExistent ReferenceID Returns 404", func(t *testing.T) {
+		body, _ := json.Marshal(map[string]string{"order_type": "shop_order", "reference_id": "SHP-DOES-NOT-EXIST"})
+		req, _ := http.NewRequest(http.MethodPost, "/api/v1/payments/midtrans/snap", bytes.NewBuffer(body))
+		req.Header.Set("Content-Type", "application/json")
+		req.Header.Set("Authorization", "Bearer "+agentToken)
+		w := httptest.NewRecorder()
+		router.ServeHTTP(w, req)
+		if w.Code != http.StatusNotFound {
+			t.Fatalf("Expected 404 Not Found for unknown shop_order, got %d: %s", w.Code, w.Body.String())
+		}
+	})
+
+	t.Run("Confirm Sandbox Payment Missing OrderID Returns 400", func(t *testing.T) {
+		body, _ := json.Marshal(map[string]string{"order_type": "dp"})
+		req, _ := http.NewRequest(http.MethodPost, "/api/v1/payments/midtrans/confirm", bytes.NewBuffer(body))
+		req.Header.Set("Content-Type", "application/json")
+		req.Header.Set("Authorization", "Bearer "+agentToken)
+		w := httptest.NewRecorder()
+		router.ServeHTTP(w, req)
+		if w.Code != http.StatusBadRequest {
+			t.Fatalf("Expected 400 Bad Request for missing order_id, got %d: %s", w.Code, w.Body.String())
+		}
+	})
+}
+
+func TestManualInvoice(t *testing.T) {
+	router, cfg, db := setupTestEngineWithDB(t)
+	user, agent, _ := seedUmrohTestUser(t, db, "maninv", domain.RoleAgent, 0, 0)
+	pkg := seedUmrohTestPackage(t, db, "MANINV-PKG", 25000000.00, 20, 20)
+
+	t.Cleanup(func() {
+		db.Exec("DELETE FROM transactions WHERE user_id = ?", user.ID)
+	})
+
+	tokenPair, err := utils.GenerateTokenPair(user.ID, &agent.ID, user.Role, false, cfg.JWT.Secret, time.Hour, time.Hour)
+	if err != nil {
+		t.Fatalf("Failed to generate token: %v", err)
+	}
+
+	// Create booking first
+	bookPayload := domain.CreateUmrohBookingRequest{
+		PackageID: pkg.ID,
+		PaxCount:  1,
+	}
+	bookBody, _ := json.Marshal(bookPayload)
+	bookReq, _ := http.NewRequest(http.MethodPost, "/api/v1/packages/book", bytes.NewBuffer(bookBody))
+	bookReq.Header.Set("Authorization", "Bearer "+tokenPair.AccessToken)
+	bookReq.Header.Set("Content-Type", "application/json")
+	bookW := httptest.NewRecorder()
+	router.ServeHTTP(bookW, bookReq)
+	if bookW.Code != http.StatusCreated {
+		t.Fatalf("Expected 201 Created for booking, got %d: %s", bookW.Code, bookW.Body.String())
+	}
+
+	var bookResp struct {
+		Success bool                `json:"success"`
+		Data    domain.UmrohBooking `json:"data"`
+	}
+	if err := json.Unmarshal(bookW.Body.Bytes(), &bookResp); err != nil {
+		t.Fatalf("Failed to parse booking response: %v", err)
+	}
+	booking := bookResp.Data
+
+	type manualInvoiceAPIResp struct {
+		Success bool                         `json:"success"`
+		Message string                       `json:"message"`
+		Data    domain.ManualInvoiceResponse `json:"data"`
+	}
+
+	endpoint := "/api/v1/packages/bookings/" + booking.ID.String() + "/manual-invoice"
+	var firstInvoiceNo string
+
+	t.Run("First call with default amount returns 201 and already_exists=false", func(t *testing.T) {
+		req, _ := http.NewRequest(http.MethodPost, endpoint, bytes.NewBufferString(`{}`))
+		req.Header.Set("Authorization", "Bearer "+tokenPair.AccessToken)
+		req.Header.Set("Content-Type", "application/json")
+		w := httptest.NewRecorder()
+		router.ServeHTTP(w, req)
+
+		if w.Code != http.StatusCreated {
+			t.Fatalf("Expected 201 Created, got %d: %s", w.Code, w.Body.String())
+		}
+		var resp manualInvoiceAPIResp
+		if err := json.Unmarshal(w.Body.Bytes(), &resp); err != nil {
+			t.Fatalf("Failed to parse response: %v", err)
+		}
+		if resp.Data.AlreadyExists {
+			t.Fatalf("Expected already_exists=false, got true")
+		}
+		if resp.Data.InvoiceNo == "" {
+			t.Fatalf("Expected non-empty invoice_no")
+		}
+		if resp.Data.Amount != booking.RemainingAmount {
+			t.Fatalf("Expected amount %.2f, got %.2f", booking.RemainingAmount, resp.Data.Amount)
+		}
+		if resp.Data.BookingNo != booking.BookingNo {
+			t.Fatalf("Expected booking_no %s, got %s", booking.BookingNo, resp.Data.BookingNo)
+		}
+		if resp.Data.PackageName != pkg.Name {
+			t.Fatalf("Expected package_name %s, got %s", pkg.Name, resp.Data.PackageName)
+		}
+		firstInvoiceNo = resp.Data.InvoiceNo
+	})
+
+	t.Run("Second call with same amount returns 200 and already_exists=true with same invoice_no", func(t *testing.T) {
+		body, _ := json.Marshal(domain.ManualInvoiceRequest{Amount: booking.RemainingAmount})
+		req, _ := http.NewRequest(http.MethodPost, endpoint, bytes.NewBuffer(body))
+		req.Header.Set("Authorization", "Bearer "+tokenPair.AccessToken)
+		req.Header.Set("Content-Type", "application/json")
+		w := httptest.NewRecorder()
+		router.ServeHTTP(w, req)
+
+		if w.Code != http.StatusOK {
+			t.Fatalf("Expected 200 OK, got %d: %s", w.Code, w.Body.String())
+		}
+		var resp manualInvoiceAPIResp
+		if err := json.Unmarshal(w.Body.Bytes(), &resp); err != nil {
+			t.Fatalf("Failed to parse response: %v", err)
+		}
+		if !resp.Data.AlreadyExists {
+			t.Fatalf("Expected already_exists=true, got false")
+		}
+		if resp.Data.InvoiceNo != firstInvoiceNo {
+			t.Fatalf("Expected same invoice_no %s, got %s", firstInvoiceNo, resp.Data.InvoiceNo)
+		}
+	})
+
+	t.Run("Third call with different amount returns 201 and already_exists=false with new invoice_no", func(t *testing.T) {
+		body, _ := json.Marshal(domain.ManualInvoiceRequest{Amount: 5000000.00})
+		req, _ := http.NewRequest(http.MethodPost, endpoint, bytes.NewBuffer(body))
+		req.Header.Set("Authorization", "Bearer "+tokenPair.AccessToken)
+		req.Header.Set("Content-Type", "application/json")
+		w := httptest.NewRecorder()
+		router.ServeHTTP(w, req)
+
+		if w.Code != http.StatusCreated {
+			t.Fatalf("Expected 201 Created, got %d: %s", w.Code, w.Body.String())
+		}
+		var resp manualInvoiceAPIResp
+		if err := json.Unmarshal(w.Body.Bytes(), &resp); err != nil {
+			t.Fatalf("Failed to parse response: %v", err)
+		}
+		if resp.Data.AlreadyExists {
+			t.Fatalf("Expected already_exists=false, got true")
+		}
+		if resp.Data.InvoiceNo == "" || resp.Data.InvoiceNo == firstInvoiceNo {
+			t.Fatalf("Expected new invoice_no different from %s, got %s", firstInvoiceNo, resp.Data.InvoiceNo)
+		}
+		if resp.Data.Amount != 5000000.00 {
+			t.Fatalf("Expected amount 5000000.00, got %.2f", resp.Data.Amount)
+		}
 	})
 }

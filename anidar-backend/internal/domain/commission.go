@@ -106,20 +106,13 @@ func (RewardPoolLedger) TableName() string {
 }
 
 // EvaluateRankUpgrade verifies if upline at given level qualifies for career rank upgrade (+Rp 50.000)
-// G3 qualifies if rank is KD, M, ME, GM (>= KD)
-// G4 qualifies if rank is M, ME, GM (>= M)
-// G5 qualifies if rank is ME, GM (>= ME)
+// Per Business Plan (DOKUMENTASI_SISTEM_BONUS_ANIDAR_TRAVEL.md 4.1 & 4.2):
+// G3, G4, and G5 each qualify when upline rank is KD, M, ME, or GM (>= KD).
 func EvaluateRankUpgrade(generation int, rankCode string) bool {
-	switch generation {
-	case 3:
+	if generation >= 3 && generation <= 5 {
 		return rankCode == RankKD || rankCode == RankM || rankCode == RankME || rankCode == RankGM
-	case 4:
-		return rankCode == RankM || rankCode == RankME || rankCode == RankGM
-	case 5:
-		return rankCode == RankME || rankCode == RankGM
-	default:
-		return false
 	}
+	return false
 }
 
 // CommissionBreakdownResponse provides 100% transparent audit of the 5-Pos Zero-Deficit split
@@ -218,6 +211,49 @@ type AdminDPBonusHistoryResponse struct {
 	Items   []DPBonusHistoryItem `json:"items"`
 	Total   int64                `json:"total"`
 	Summary AdminDPBonusSummary  `json:"summary"`
+}
+
+// GenerationSummaryItem summarizes commissions for a single generation (G1..G5)
+type GenerationSummaryItem struct {
+	GenerationLevel int     `json:"generation_level"`
+	Label           string  `json:"label"`
+	TotalRecords    int64   `json:"total_records"`
+	TotalAmount     float64 `json:"total_amount"`
+}
+
+// GenerationCommissionRow represents a detailed ledger row for G1..G5 inspection & export
+type GenerationCommissionRow struct {
+	CommissionID    string    `json:"commission_id"`
+	InvoiceNo       string    `json:"invoice_no"`
+	GenerationLevel int       `json:"generation_level"`
+	CommissionType  string    `json:"commission_type"`
+	Amount          float64   `json:"amount"`
+	Status          string    `json:"status"`
+	BeneficiaryName string    `json:"beneficiary_name"`
+	BeneficiaryCode string    `json:"beneficiary_code"`
+	BeneficiaryRank    string    `json:"beneficiary_rank"`
+	PayerName          string    `json:"payer_name"`
+	PaymentMethod      string    `json:"payment_method"`
+	PaymentSourceLabel string    `json:"payment_source_label"`
+	CreatedAt          time.Time `json:"created_at"`
+}
+
+// AdminFinancialLedgerResponse provides bookkeeping totals (withdrawn vs remaining) for Ujroh, Reward, 5 Pos, and G1-G5 breakdown
+type AdminFinancialLedgerResponse struct {
+	TotalPaidDPCount     int64                     `json:"total_paid_dp_count"`
+	TotalDPGross         float64                   `json:"total_dp_gross"`
+	TotalUjrohAllocated  float64                   `json:"total_ujroh_allocated"`
+	TotalUjrohWithdrawn  float64                   `json:"total_ujroh_withdrawn"`
+	TotalUjrohPendingWD  float64                   `json:"total_ujroh_pending_wd"`
+	TotalUjrohRemaining  float64                   `json:"total_ujroh_remaining"`
+	TotalPos1Savings     float64                   `json:"total_pos1_savings"`
+	Pos1SavingsRemaining float64                   `json:"pos1_savings_remaining"`
+	TotalPos2Merchandise float64                   `json:"total_pos2_merchandise"`
+	TotalPos3RewardPool  float64                   `json:"total_pos3_reward_pool"`
+	Pos3RewardWithdrawn  float64                   `json:"pos3_reward_withdrawn"`
+	Pos3RewardRemaining  float64                   `json:"pos3_reward_remaining"`
+	Generations          []GenerationSummaryItem   `json:"generations"`
+	GenerationRows       []GenerationCommissionRow `json:"generation_rows"`
 }
 
 // AgentBonusHistoryItem represents a Blind-Tree-compliant bonus history row for an Agent

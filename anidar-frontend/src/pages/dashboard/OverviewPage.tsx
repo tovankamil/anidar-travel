@@ -983,12 +983,14 @@ export const OverviewPage: React.FC = () => {
               </span>
             </button>
           </div>
-          <p className="mt-2 text-xs text-[#6F685A]">
-            {pickLocale(locale, 'Total Syiar Langsung:', 'Total Direct Referrals:', 'إجمالي الإحالات المباشرة:')}{' '}
-            <span className="font-bold text-[#2A261E]">
-              {totalDirect} {pickLocale(locale, 'Jamaah', 'Pilgrims', 'معتمر')}
-            </span>
-          </p>
+          <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-xs text-[#6F685A]">
+            <p>
+              {pickLocale(locale, 'Total Syiar Langsung:', 'Total Direct Referrals:', 'إجمالي الإحالات المباشرة:')}{' '}
+              <span className="font-bold text-[#2A261E]">
+                {totalDirect} {pickLocale(locale, 'Jamaah / Mitra', 'Pilgrims / Partners', 'معتمر / شريك')}
+              </span>
+            </p>
+          </div>
         </div>
       </section>
 

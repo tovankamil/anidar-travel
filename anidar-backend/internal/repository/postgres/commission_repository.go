@@ -286,20 +286,28 @@ func (r *commissionRepository) AtomicSplit5Pos(ctx context.Context, tx *gorm.DB,
 }
 
 func formatAdminPaymentSourceLabel(method, verifierName string) string {
-	if method == domain.PaymentMethodManualATM {
+	switch method {
+	case domain.PaymentMethodManualATM, "MANUAL_TRANSFER":
 		if verifierName != "" {
 			return fmt.Sprintf("Manual (Approval Finance: %s)", verifierName)
 		}
 		return "Manual (Approval Finance)"
+	case "MIDTRANS_SNAP":
+		return "Midtrans Sandbox (Otomatis)"
+	default:
+		return "Otomatis Sistem (VA/QRIS)"
 	}
-	return "Otomatis Sistem (VA/QRIS)"
 }
 
 func formatAgentPaymentSourceLabel(method string) string {
-	if method == domain.PaymentMethodManualATM {
+	switch method {
+	case domain.PaymentMethodManualATM, "MANUAL_TRANSFER":
 		return "Manual Transfer"
+	case "MIDTRANS_SNAP":
+		return "Midtrans (Otomatis)"
+	default:
+		return "Otomatis Sistem"
 	}
-	return "Otomatis Sistem"
 }
 
 // GetAdminDPBonusHistory returns paginated paid DP transactions with 5-pos breakdown and G1-G5 beneficiaries

@@ -30,6 +30,7 @@ type AgentRepository interface {
 	ExistsByNIK(ctx context.Context, nik string) (bool, error)
 	ExistsByReferralCode(ctx context.Context, code string) (bool, error)
 	CountDirectDownlines(ctx context.Context, agentID uuid.UUID) (int64, error)
+	FindDirectDownlines(ctx context.Context, agentID uuid.UUID) ([]domain.AgentWithUser, error)
 	FindAll(ctx context.Context) ([]domain.AgentWithUser, error)
 	FindUplineChain5Levels(ctx context.Context, agentID uuid.UUID) ([]domain.AgentHierarchy, error)
 	GetGenealogyTree(ctx context.Context, rootAgentID *uuid.UUID) ([]domain.GenealogyNode, error)
@@ -165,6 +166,33 @@ func (r *agentRepository) CountDirectDownlines(ctx context.Context, agentID uuid
 		return 0, fmt.Errorf("failed to count direct downlines: %w", err)
 	}
 	return count, nil
+}
+
+func (r *agentRepository) FindDirectDownlines(ctx context.Context, agentID uuid.UUID) ([]domain.AgentWithUser, error) {
+	var agents []domain.AgentWithUser
+	query := `
+		SELECT 
+			a.id AS agent_id,
+			a.user_id,
+			u.name,
+			u.email,
+			u.phone,
+			a.referral_code,
+			a.rank_code,
+			a.has_completed_umrah,
+			a.wallet_balance,
+			a.status,
+			a.upline_id,
+			a.created_at
+		FROM agents a
+		JOIN users u ON a.user_id = u.id
+		WHERE a.upline_id = ?
+		ORDER BY a.created_at DESC
+	`
+	if err := r.db.WithContext(ctx).Raw(query, agentID).Scan(&agents).Error; err != nil {
+		return nil, fmt.Errorf("failed to fetch direct downlines: %w", err)
+	}
+	return agents, nil
 }
 
 func (r *agentRepository) FindAll(ctx context.Context) ([]domain.AgentWithUser, error) {
@@ -305,8 +333,9 @@ func (r *agentRepository) GetGenealogyTree(ctx context.Context, rootAgentID *uui
 				FROM agents a
 				JOIN users u ON a.user_id = u.id
 				JOIN downline_tree dt ON a.upline_id = dt.agent_id
+				WHERE dt.depth < 8
 			)
-			SELECT * FROM downline_tree ORDER BY depth ASC, name ASC;
+			SELECT * FROM downline_tree ORDER BY depth ASC, name ASC LIMIT 1500;
 		`
 		args = append(args, *rootAgentID)
 	} else {
@@ -347,8 +376,9 @@ func (r *agentRepository) GetGenealogyTree(ctx context.Context, rootAgentID *uui
 				FROM agents a
 				JOIN users u ON a.user_id = u.id
 				JOIN network_tree nt ON a.upline_id = nt.agent_id
+				WHERE nt.depth < 5
 			)
-			SELECT * FROM network_tree ORDER BY depth ASC, name ASC;
+			SELECT * FROM network_tree ORDER BY depth ASC, name ASC LIMIT 1500;
 		`
 	}
 
@@ -383,15 +413,19 @@ func (r *agentRepository) GetGenealogyTree(ctx context.Context, rootAgentID *uui
 		}
 	}
 
-	var rootNodes []domain.GenealogyNode
-	for _, fn := range flatNodes {
+	// Populate Children bottom-up (deepest depth first) so value copies include all nested descendants
+	for i := len(flatNodes) - 1; i >= 0; i-- {
+		fn := flatNodes[i]
 		if children, exists := childrenMap[fn.AgentID]; exists {
 			nodeMap[fn.AgentID].DirectDownlines = len(children)
 			for _, child := range children {
 				nodeMap[fn.AgentID].Children = append(nodeMap[fn.AgentID].Children, *child)
 			}
 		}
+	}
 
+	var rootNodes []domain.GenealogyNode
+	for _, fn := range flatNodes {
 		if (rootAgentID != nil && fn.AgentID == *rootAgentID) || (rootAgentID == nil && fn.UplineID == nil) {
 			rootNodes = append(rootNodes, *nodeMap[fn.AgentID])
 		}

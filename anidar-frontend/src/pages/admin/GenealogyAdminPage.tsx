@@ -163,6 +163,10 @@ export const GenealogyAdminPage: React.FC = () => {
   // Downline Modal (Level di Bawahnya pada KD / Mitra)
   const [downlineTarget, setDownlineTarget] = useState<AgentAdminItem | null>(null);
   const [downlineRootNode, setDownlineRootNode] = useState<GenealogyNode | null>(null);
+
+  // Direct Sponsor Detail Modal (Daftar Mitra yang Disponsori Langsung G1)
+  const [sponsorTarget, setSponsorTarget] = useState<AgentAdminItem | null>(null);
+  const [sponsorVisibleLimit, setSponsorVisibleLimit] = useState<number>(50);
   const [loadingDownlines, setLoadingDownlines] = useState(false);
   const [downlineViewMode, setDownlineViewMode] = useState<'table' | 'tree'>('table');
   const [downlineLevelFilter, setDownlineLevelFilter] = useState<'all' | number>('all');
@@ -192,7 +196,9 @@ export const GenealogyAdminPage: React.FC = () => {
     setLoading(true);
     setError(null);
     try {
-      const agentsRes = await api.get<ApiEnvelope<AgentAdminItem[]>>('/admin/agents');
+      const agentsRes = await api.get<ApiEnvelope<AgentAdminItem[]>>('/admin/agents', {
+        timeout: 30000,
+      });
       setAgents(Array.isArray(agentsRes.data.data) ? agentsRes.data.data : []);
     } catch (err) {
       setError(extractErrorMessage(err, 'Gagal memuat daftar mitra'));
@@ -207,7 +213,9 @@ export const GenealogyAdminPage: React.FC = () => {
     if (next && tree.length === 0) {
       setLoadingTree(true);
       try {
-        const treeRes = await api.get<ApiEnvelope<GenealogyNode[]>>('/admin/genealogy/tree');
+        const treeRes = await api.get<ApiEnvelope<GenealogyNode[]>>('/admin/genealogy/tree', {
+          timeout: 30000,
+        });
         setTree(Array.isArray(treeRes.data.data) ? treeRes.data.data : []);
       } catch (err) {
         setError(extractErrorMessage(err, 'Gagal memuat struktur pohon jaringan'));
@@ -626,9 +634,21 @@ export const GenealogyAdminPage: React.FC = () => {
                     <td className="py-3 pr-3">
                       <div className="flex flex-col items-start gap-1">
                         <RankBadge rank={ag.rank_code} />
-                        <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#6F685A]">
-                          <Users className="h-3 w-3" />
-                          {ag.direct_downlines} langsung
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setSponsorVisibleLimit(50);
+                            setSponsorTarget(ag);
+                          }}
+                          className="inline-flex items-center gap-1 rounded-full border border-[#E4DEC9] bg-[#FBF9F4] px-2.5 py-0.5 text-[11px] font-semibold text-[#2A261E] hover:bg-[#FDE896] transition-colors"
+                          title="Lihat detail mitra yang disponsori langsung"
+                        >
+                          <Users className="h-3 w-3 text-[#8A6100]" />
+                          <span>{ag.direct_downlines} Sponsor Langsung</span>
+                          <span className="text-[#8A6100] underline">Detail</span>
+                        </button>
+                        <span className="text-[10px] font-medium text-[#6F685A]">
+                          Pengembangan Leg: <strong className="text-[#2A261E]">{ag.total_leg_agents ?? ag.direct_downlines} Agen</strong>
                         </span>
                       </div>
                     </td>
@@ -1208,6 +1228,124 @@ export const GenealogyAdminPage: React.FC = () => {
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* Modal Detail Sponsor Langsung (G1) */}
+      {sponsorTarget && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4 backdrop-blur-xs">
+          <div className="max-h-[85vh] w-full max-w-2xl overflow-y-auto rounded-3xl border border-[#E4DEC9] bg-[#FBF9F4] p-6 shadow-xl">
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <h3 className="text-lg font-extrabold text-[#2A261E]">
+                  Detail Sponsor Langsung (G1) — {sponsorTarget.name}
+                </h3>
+                <p className="mt-0.5 text-xs text-[#6F685A]">
+                  Kode Referral:{' '}
+                  <span className="font-mono font-bold text-[#2A261E]">
+                    {sponsorTarget.referral_code}
+                  </span>{' '}
+                  • Total Sponsor Langsung:{' '}
+                  <span className="font-bold text-[#2A261E]">
+                    {sponsorTarget.direct_downlines} Mitra
+                  </span>{' '}
+                  • Total Pengembangan Agen Leg:{' '}
+                  <span className="font-bold text-[#0F6B46]">
+                    {sponsorTarget.total_leg_agents ?? sponsorTarget.direct_downlines} Agen
+                  </span>
+                </p>
+              </div>
+              <button
+                type="button"
+                aria-label="Tutup modal detail sponsor langsung"
+                onClick={() => setSponsorTarget(null)}
+                className="rounded-full border border-[#E4DEC9] bg-white p-1.5 text-[#6F685A] hover:text-[#2A261E]"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            {(() => {
+              const directChildren = agents.filter(
+                (item) => item.upline_id === sponsorTarget.agent_id
+              );
+              if (directChildren.length === 0) {
+                return (
+                  <div className="mt-5 rounded-2xl border border-dashed border-[#E4DEC9] bg-white p-6 text-center text-xs text-[#6F685A]">
+                    Belum ada mitra yang disponsori langsung oleh {sponsorTarget.name}.
+                  </div>
+                );
+              }
+              const visibleChildren = directChildren.slice(0, sponsorVisibleLimit);
+              return (
+                <>
+                <div className="mt-4 overflow-x-auto rounded-2xl border border-[#E4DEC9] bg-white">
+                  <table className="w-full text-left text-xs">
+                    <thead>
+                      <tr className="border-b border-[#E4DEC9] bg-[#FAF7EE] text-[#6F685A]">
+                        <th className="px-3 py-2.5 font-semibold">Mitra &amp; Kontak</th>
+                        <th className="px-3 py-2.5 font-semibold">Kode Referral</th>
+                        <th className="px-3 py-2.5 font-semibold">Level</th>
+                        <th className="px-3 py-2.5 font-semibold">Pengembangan Leg</th>
+                        <th className="px-3 py-2.5 font-semibold">Status &amp; Ka&apos;bah</th>
+                        <th className="px-3 py-2.5 font-semibold">Tanggal Daftar</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-[#F3EFE4]">
+                      {visibleChildren.map((child) => (
+                        <tr key={child.agent_id} className="hover:bg-[#FBF9F4]">
+                          <td className="px-3 py-2.5">
+                            <p className="font-bold text-[#2A261E]">{child.name}</p>
+                            <p className="text-[11px] text-[#6F685A]">{child.email}</p>
+                            <p className="text-[11px] text-[#5A5346]">{child.phone || '-'}</p>
+                          </td>
+                          <td className="px-3 py-2.5 font-mono font-semibold text-[#2A261E]">
+                            {child.referral_code}
+                          </td>
+                          <td className="px-3 py-2.5">
+                            <RankBadge rank={child.rank_code} />
+                          </td>
+                          <td className="px-3 py-2.5 font-semibold text-[#0F6B46]">
+                            {1 + (child.total_leg_agents ?? 0)} Agen
+                          </td>
+                          <td className="px-3 py-2.5">
+                            <div className="flex flex-wrap items-center gap-1">
+                              <KabahBadge hasCompletedUmrah={child.has_completed_umrah} compact />
+                              <PastelBadge tone={child.status === 'active' ? 'mint' : 'peach'}>
+                                {child.status}
+                              </PastelBadge>
+                            </div>
+                          </td>
+                          <td className="px-3 py-2.5 text-[11px] text-[#6F685A]">
+                            {new Date(child.created_at).toLocaleDateString('id-ID', {
+                              day: '2-digit',
+                              month: 'short',
+                              year: 'numeric',
+                            })}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+                {directChildren.length > sponsorVisibleLimit && (
+                  <div className="mt-3 flex items-center justify-between text-xs text-[#6F685A]">
+                    <span>
+                      Menampilkan {visibleChildren.length} dari {directChildren.length} mitra sponsor langsung
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setSponsorVisibleLimit((prev) => prev + 50)}
+                      className="rounded-full border border-[#E4DEC9] bg-white px-4 py-1.5 font-bold text-[#2A261E] hover:bg-[#FDE896]"
+                    >
+                      Muat +50 Mitra Berikutnya
+                    </button>
+                  </div>
+                )}
+                </>
+              );
+            })()}
           </div>
         </div>
       )}

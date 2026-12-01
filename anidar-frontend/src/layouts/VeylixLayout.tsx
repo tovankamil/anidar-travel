@@ -23,6 +23,7 @@ import {
   UserCog,
   Download,
   ServerCog,
+  Trophy,
 } from 'lucide-react';
 import { useAuthStore } from '../store/authStore';
 import { pickLocale, useLangStore } from '../store/langStore';
@@ -74,6 +75,18 @@ const NAV_ITEMS: NavItem[] = [
     shortLabelEn: 'Home',
     shortLabelAr: 'الرئيسية',
     icon: LayoutDashboard,
+  },
+  {
+    menuKey: 'admin_genealogy',
+    to: '/leaderboard',
+    label: 'Leader Board',
+    labelEn: 'Leader Board',
+    labelAr: 'لوحة الصدارة',
+    shortLabel: 'Peringkat',
+    shortLabelEn: 'Ranks',
+    shortLabelAr: 'الصدارة',
+    icon: Trophy,
+    roles: ['super_admin'],
   },
   {
     menuKey: 'packages',

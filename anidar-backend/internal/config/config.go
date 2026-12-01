@@ -15,6 +15,13 @@ type Config struct {
 	JWT      JWTConfig
 	Business BusinessConfig
 	Payment  PaymentConfig
+	Midtrans MidtransConfig
+}
+
+type MidtransConfig struct {
+	ServerKey    string
+	ClientKey    string
+	IsProduction bool
 }
 
 type RedisConfig struct {
@@ -115,6 +122,11 @@ func LoadConfig(envPath ...string) (*Config, error) {
 		Payment: PaymentConfig{
 			WebhookSecret: getEnv("PAYMENT_WEBHOOK_SECRET", "anidar-payment-webhook-secret-key-2026-sha512"),
 		},
+		Midtrans: MidtransConfig{
+			ServerKey:    getEnv("MIDTRANS_SERVER_KEY", ""),
+			ClientKey:    getEnv("MIDTRANS_CLIENT_KEY", ""),
+			IsProduction: getEnvBool("MIDTRANS_IS_PRODUCTION", false),
+		},
 		Redis: RedisConfig{
 			Addr:     getEnv("REDIS_ADDR", "127.0.0.1:6379"),
 			Password: getEnv("REDIS_PASSWORD", ""),
@@ -146,6 +158,15 @@ func getEnvFloat(key string, defaultVal float64) float64 {
 	if val, exists := os.LookupEnv(key); exists && val != "" {
 		if floatVal, err := strconv.ParseFloat(val, 64); err == nil {
 			return floatVal
+		}
+	}
+	return defaultVal
+}
+
+func getEnvBool(key string, defaultVal bool) bool {
+	if val, exists := os.LookupEnv(key); exists && val != "" {
+		if boolVal, err := strconv.ParseBool(val); err == nil {
+			return boolVal
 		}
 	}
 	return defaultVal

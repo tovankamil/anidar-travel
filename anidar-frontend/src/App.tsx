@@ -18,6 +18,9 @@ const RegisterWelcomePage = lazy(() =>
 const OverviewPage = lazy(() =>
   import('./pages/dashboard/OverviewPage').then((m) => ({ default: m.OverviewPage }))
 );
+const LeaderboardPage = lazy(() =>
+  import('./pages/dashboard/LeaderboardPage').then((m) => ({ default: m.LeaderboardPage }))
+);
 const PaymentPage = lazy(() =>
   import('./pages/payment/PaymentPage').then((m) => ({ default: m.PaymentPage }))
 );
@@ -115,6 +118,7 @@ export const AppRoutes: React.FC = () => (
 
         <Route element={<ProtectedRoute allowedRoles={['super_admin']} menuKey="admin_genealogy" />}>
           <Route path="/admin/genealogy" element={<GenealogyAdminPage />} />
+          <Route path="/leaderboard" element={<LeaderboardPage />} />
         </Route>
         <Route element={<ProtectedRoute allowedRoles={['super_admin']} menuKey="admin_fraud" />}>
           <Route path="/admin/fraud" element={<FraudMonitorPage />} />

@@ -31,6 +31,7 @@ type CommissionService interface {
 	GetBreakdownAuthorized(ctx context.Context, transactionID uuid.UUID, callerUserID uuid.UUID, callerRole string, callerAgentID *uuid.UUID) (*domain.CommissionBreakdownResponse, error)
 	CalculateBreakdownPreview(ctx context.Context, sponsorAgentID uuid.UUID) (*domain.CommissionBreakdownResponse, error)
 	GetAdminDPBonusHistory(ctx context.Context, page, limit int, search string) (*domain.AdminDPBonusHistoryResponse, error)
+	GetAdminFinancialLedger(ctx context.Context, generationFilter int) (*domain.AdminFinancialLedgerResponse, error)
 	GetAgentBonusHistory(ctx context.Context, userID uuid.UUID, page, limit int) (*domain.AgentBonusHistoryResponse, error)
 	SetNotificationService(notifier NotificationService)
 }
@@ -445,7 +446,7 @@ func (s *commissionService) ProcessPaymentAndSplit(ctx context.Context, req *dom
 		}
 	}
 
-	return &domain.CommissionBreakdownResponse{
+	resp := &domain.CommissionBreakdownResponse{
 		TransactionID: tx.ID,
 		InvoiceNo:     tx.InvoiceNo,
 		PackageCode:   pkg.Code,
@@ -473,7 +474,126 @@ func (s *commissionService) ProcessPaymentAndSplit(ctx context.Context, req *dom
 		TotalCommission:  totalCommissionsDistributed,
 		UpgradeCount:     upgradeCount,
 		PaidAt:           &paidAt,
-	}, nil
+	}
+	_ = s.evaluateCareerRankPromotions(ctx, tx.UserID)
+	return resp, nil
+}
+
+// evaluateCareerRankPromotions promotes the paying CNPB -> PB and checks upline quotas per Business Plan:
+// PB -> KD (>= 10 PB+), KD -> M (>= 10 KD+), M -> ME (>= 6 M+), ME -> GM (>= 2 ME+).
+func (s *commissionService) evaluateCareerRankPromotions(ctx context.Context, payerUserID uuid.UUID) error {
+	payerAgent, err := s.agentRepo.FindByUserID(ctx, payerUserID)
+	if err != nil || payerAgent == nil {
+		return nil
+	}
+
+	if payerAgent.RankCode == domain.RankCNPB {
+		_ = s.db.WithContext(ctx).
+			Model(&domain.Agent{}).
+			Where("id = ? AND rank_code = ?", payerAgent.ID, domain.RankCNPB).
+			Update("rank_code", domain.RankPB).Error
+	}
+
+	allAgents, err := s.agentRepo.FindAll(ctx)
+	if err != nil || len(allAgents) == 0 {
+		return err
+	}
+
+	rankByID := make(map[uuid.UUID]string, len(allAgents))
+	uplineByID := make(map[uuid.UUID]*uuid.UUID, len(allAgents))
+	childrenByID := make(map[uuid.UUID][]uuid.UUID, len(allAgents))
+	for _, a := range allAgents {
+		rankByID[a.AgentID] = a.RankCode
+		uplineByID[a.AgentID] = a.UplineID
+		if a.UplineID != nil {
+			childrenByID[*a.UplineID] = append(childrenByID[*a.UplineID], a.AgentID)
+		}
+	}
+
+	rankTier := func(code string) int {
+		switch code {
+		case domain.RankPB:
+			return 1
+		case domain.RankKD:
+			return 2
+		case domain.RankM:
+			return 3
+		case domain.RankME:
+			return 4
+		case domain.RankGM:
+			return 5
+		default:
+			return 0
+		}
+	}
+
+	countDescendantsAtLeast := func(rootID uuid.UUID, minTier int) int {
+		visited := map[uuid.UUID]bool{rootID: true}
+		queue := append([]uuid.UUID(nil), childrenByID[rootID]...)
+		count := 0
+		for len(queue) > 0 {
+			curr := queue[0]
+			queue = queue[1:]
+			if visited[curr] {
+				continue
+			}
+			visited[curr] = true
+			if rankTier(rankByID[curr]) >= minTier {
+				count++
+			}
+			queue = append(queue, childrenByID[curr]...)
+		}
+		return count
+	}
+
+	curr := payerAgent.UplineID
+	visitedUp := make(map[uuid.UUID]bool)
+	for curr != nil && !visitedUp[*curr] {
+		visitedUp[*curr] = true
+		uid := *curr
+		currentRank := rankByID[uid]
+		nextRank := currentRank
+
+		for {
+			promoted := false
+			switch nextRank {
+			case domain.RankPB:
+				if countDescendantsAtLeast(uid, 1) >= 10 {
+					nextRank = domain.RankKD
+					promoted = true
+				}
+			case domain.RankKD:
+				if countDescendantsAtLeast(uid, 2) >= 10 {
+					nextRank = domain.RankM
+					promoted = true
+				}
+			case domain.RankM:
+				if countDescendantsAtLeast(uid, 3) >= 6 {
+					nextRank = domain.RankME
+					promoted = true
+				}
+			case domain.RankME:
+				if countDescendantsAtLeast(uid, 4) >= 2 {
+					nextRank = domain.RankGM
+					promoted = true
+				}
+			}
+			if !promoted {
+				break
+			}
+		}
+
+		if nextRank != currentRank {
+			rankByID[uid] = nextRank
+			_ = s.db.WithContext(ctx).
+				Model(&domain.Agent{}).
+				Where("id = ?", uid).
+				Update("rank_code", nextRank).Error
+		}
+		curr = uplineByID[uid]
+	}
+
+	return nil
 }
 
 // GetBreakdown retrieves historical 5-pos breakdown for an existing transaction
@@ -764,5 +884,135 @@ func (s *commissionService) GetAgentBonusHistory(ctx context.Context, userID uui
 	return &domain.AgentBonusHistoryResponse{
 		Items: items,
 		Total: total,
+	}, nil
+}
+
+// GetAdminFinancialLedger aggregates bookkeeping totals (Ujroh withdrawn vs remaining, Reward/Pos 1-3, and G1-G5 breakdown)
+func (s *commissionService) GetAdminFinancialLedger(ctx context.Context, generationFilter int) (*domain.AdminFinancialLedgerResponse, error) {
+	_, _, summary, err := s.commRepo.GetAdminDPBonusHistory(ctx, 1, 0, "")
+	if err != nil {
+		return nil, fmt.Errorf("gagal memuat ringkasan 5 pos: %w", err)
+	}
+
+	var totalUjrohWithdrawn float64
+	_ = s.db.WithContext(ctx).
+		Raw("SELECT COALESCE(SUM(amount), 0) FROM withdrawals WHERE status IN ('success', 'completed', 'approved')").
+		Scan(&totalUjrohWithdrawn).Error
+
+	var totalUjrohPendingWD float64
+	_ = s.db.WithContext(ctx).
+		Raw("SELECT COALESCE(SUM(amount), 0) FROM withdrawals WHERE status IN ('pending', 'processing')").
+		Scan(&totalUjrohPendingWD).Error
+
+	var totalUjrohRemaining float64
+	_ = s.db.WithContext(ctx).
+		Raw("SELECT COALESCE(SUM(wallet_balance), 0) FROM agents").
+		Scan(&totalUjrohRemaining).Error
+
+	var pos1SavingsRemaining float64
+	_ = s.db.WithContext(ctx).
+		Raw("SELECT COALESCE(SUM(balance), 0) FROM savings_accounts").
+		Scan(&pos1SavingsRemaining).Error
+
+	// Aggregate G1..G5 summary from commissions
+	type genAggRow struct {
+		GenerationLevel int     `gorm:"column:generation_level"`
+		TotalRecords    int64   `gorm:"column:total_records"`
+		TotalAmount     float64 `gorm:"column:total_amount"`
+	}
+	var genAgg []genAggRow
+	_ = s.db.WithContext(ctx).
+		Raw("SELECT generation_level, COUNT(*) AS total_records, COALESCE(SUM(amount), 0) AS total_amount FROM commissions WHERE generation_level BETWEEN 1 AND 5 GROUP BY generation_level ORDER BY generation_level ASC").
+		Scan(&genAgg).Error
+
+	genLabels := map[int]string{
+		1: "Generasi 1 (Ujroh Sponsor Langsung)",
+		2: "Generasi 2 (Royalti Upline G2)",
+		3: "Generasi 3 (Royalti Upline G3)",
+		4: "Generasi 4 (Royalti Upline G4)",
+		5: "Generasi 5 (Royalti Upline G5)",
+	}
+	aggByLevel := make(map[int]genAggRow, 5)
+	for _, r := range genAgg {
+		aggByLevel[r.GenerationLevel] = r
+	}
+	generations := make([]domain.GenerationSummaryItem, 0, 5)
+	for lvl := 1; lvl <= 5; lvl++ {
+		agg := aggByLevel[lvl]
+		generations = append(generations, domain.GenerationSummaryItem{
+			GenerationLevel: lvl,
+			Label:           genLabels[lvl],
+			TotalRecords:    agg.TotalRecords,
+			TotalAmount:     agg.TotalAmount,
+		})
+	}
+
+	// Detailed rows (filtered by generation 1..5 if specified)
+	rowsQuery := `
+		SELECT
+			CAST(c.id AS TEXT) AS commission_id,
+			COALESCE(t.invoice_no, '-') AS invoice_no,
+			c.generation_level,
+			c.commission_type,
+			c.amount,
+			c.status,
+			COALESCE(bu.name, '-') AS beneficiary_name,
+			COALESCE(ba.referral_code, '-') AS beneficiary_code,
+			COALESCE(ba.rank_code, '-') AS beneficiary_rank,
+			COALESCE(pu.name, '-') AS payer_name,
+			COALESCE(t.payment_method, '') AS payment_method,
+			c.created_at
+		FROM commissions c
+		LEFT JOIN transactions t ON c.transaction_id = t.id
+		LEFT JOIN users pu ON t.user_id = pu.id
+		LEFT JOIN agents ba ON c.beneficiary_agent_id = ba.id
+		LEFT JOIN users bu ON ba.user_id = bu.id
+	`
+	var queryArgs []interface{}
+	if generationFilter >= 1 && generationFilter <= 5 {
+		rowsQuery += " WHERE c.generation_level = ?"
+		queryArgs = append(queryArgs, generationFilter)
+	}
+	rowsQuery += " ORDER BY c.created_at DESC LIMIT 200"
+
+	var rows []domain.GenerationCommissionRow
+	if err := s.db.WithContext(ctx).Raw(rowsQuery, queryArgs...).Scan(&rows).Error; err != nil {
+		rows = []domain.GenerationCommissionRow{}
+	}
+	if rows == nil {
+		rows = []domain.GenerationCommissionRow{}
+	}
+	for i := range rows {
+		switch rows[i].PaymentMethod {
+		case "MIDTRANS_SNAP":
+			rows[i].PaymentSourceLabel = "Midtrans Sandbox"
+		case domain.PaymentMethodManualATM, "MANUAL_TRANSFER":
+			rows[i].PaymentSourceLabel = "Manual Transfer"
+		default:
+			rows[i].PaymentSourceLabel = "Otomatis (VA/QRIS)"
+		}
+	}
+
+	pos3Withdrawn := 0.0
+	pos3Remaining := summary.TotalPos3RewardPool - pos3Withdrawn
+	if pos3Remaining < 0 {
+		pos3Remaining = 0
+	}
+
+	return &domain.AdminFinancialLedgerResponse{
+		TotalPaidDPCount:     summary.TotalPaidDPCount,
+		TotalDPGross:         summary.TotalDPAmount,
+		TotalUjrohAllocated:  summary.TotalPos45Commissions,
+		TotalUjrohWithdrawn:  totalUjrohWithdrawn,
+		TotalUjrohPendingWD:  totalUjrohPendingWD,
+		TotalUjrohRemaining:  totalUjrohRemaining,
+		TotalPos1Savings:     summary.TotalPos1Savings,
+		Pos1SavingsRemaining: pos1SavingsRemaining,
+		TotalPos2Merchandise: summary.TotalPos2Merchandise,
+		TotalPos3RewardPool:  summary.TotalPos3RewardPool,
+		Pos3RewardWithdrawn:  pos3Withdrawn,
+		Pos3RewardRemaining:  pos3Remaining,
+		Generations:          generations,
+		GenerationRows:       rows,
 	}, nil
 }
